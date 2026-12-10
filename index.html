@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi Sitio Web</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Encabezado -->
+    <header class="header">
+        <div class="container">
+            <div class="logo">
+                <h1>Mi Sitio</h1>
+            </div>
+            <nav class="nav">
+                <ul>
+                    <li><a href="#inicio">Inicio</a></li>
+                    <li><a href="#acerca">Acerca de</a></li>
+                    <li><a href="#servicios">Servicios</a></li>
+                    <li><a href="#contacto">Contacto</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Sección Principal -->
+    <main class="main">
+        <!-- Sección Hero -->
+        <section id="inicio" class="hero">
+            <div class="container">
+                <h2>Bienvenido</h2>
+                <p>Esta es una plantilla simple y ordenada para tu proyecto web.</p>
+                <button class="btn" id="btnAction">Empezar</button>
+            </div>
+        </section>
+
+        <!-- Sección Acerca de -->
+        <section id="acerca" class="acerca">
+            <div class="container">
+                <h2>Acerca de Nosotros</h2>
+                <p>Aquí va la descripción sobre tu proyecto, empresa o idea. Puedes editar este contenido fácilmente.</p>
+            </div>
+        </section>
+
+        <!-- Sección Servicios -->
+        <section id="servicios" class="servicios">
+            <div class="container">
+                <h2>Servicios</h2>
+                <div class="servicios-grid">
+                    <div class="servicio-card">
+                        <h3>Servicio 1</h3>
+                        <p>Descripción del primer servicio.</p>
+                    </div>
+                    <div class="servicio-card">
+                        <h3>Servicio 2</h3>
+                        <p>Descripción del segundo servicio.</p>
+                    </div>
+                    <div class="servicio-card">
+                        <h3>Servicio 3</h3>
+                        <p>Descripción del tercer servicio.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Sección Contacto -->
+        <section id="contacto" class="contacto">
+            <div class="container">
+                <h2>Contacto</h2>
+                <form class="form" id="formulario">
+                    <div class="form-group">
+                        <label for="nombre">Nombre:</label>
+                        <input type="text" id="nombre" name="nombre" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="email">Email:</label>
+                        <input type="email" id="email" name="email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="mensaje">Mensaje:</label>
+                        <textarea id="mensaje" name="mensaje" rows="5" required></textarea>
+                    </div>
+                    <button type="submit" class="btn">Enviar</button>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <!-- Pie de página -->
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2024 Mi Sitio Web. Todos los derechos reservados.</p>
+        </div>
+    </footer>
+
+    <script src="js/script.js"></script>
+</body>
+</html>
