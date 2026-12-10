@@ -5,9 +5,8 @@ const bootProgress = document.getElementById('bootProgress');
 const desktop = document.getElementById('desktop');
 const startButton = document.getElementById('startButton');
 const startMenu = document.getElementById('startMenu');
-const appWindow = document.getElementById('appWindow');
-const appTitle = document.getElementById('appTitle');
-const appContent = document.getElementById('appContent');
+const appWindowTemplate = document.getElementById('appWindowTemplate');
+const taskbarWindows = document.getElementById('taskbarWindows');
 const clock = document.getElementById('clock');
 
 const appNames = {
@@ -16,7 +15,25 @@ const appNames = {
     hardware: '🧩 3 · Arma tu PC',
     cpu: '⚙️ 4 · CPU en acción',
     storage: '🛡️ 5 · Rescate de datos',
-    systems: '🪟 6 · Dentro del SO'
+    systems: '💻 6 · Dentro del SO'
+};
+
+const taskbarLabels = {
+    evolution: 'Generaciones',
+    numbers: 'Bit a bit',
+    hardware: 'Hardware',
+    cpu: 'CPU',
+    storage: 'Respaldo',
+    systems: 'SO'
+};
+
+const appIcons = {
+    evolution: '🧬',
+    numbers: '🔢',
+    hardware: '🧩',
+    cpu: '⚙️',
+    storage: '🛡️',
+    systems: '💻'
 };
 
 const generations = [
@@ -64,11 +81,15 @@ const diagnosisCases = {
 let isStarting = false;
 let generationIndex = 0;
 let cpuStepIndex = 0;
-let highestWindow = 1;
+let windowSpawnIndex = 0;
+let activeWindow = null;
+let appContent = null;
+let dragState = null;
+let resizeState = null;
 let clockTimer;
+const restoredBounds = new WeakMap();
 
 powerButton.addEventListener('click', startSystem);
-document.getElementById('closeAppButton').addEventListener('click', closeApp);
 
 function startSystem() {
     if (isStarting) return;
@@ -99,19 +120,36 @@ function closeStartMenu() {
     startButton.setAttribute('aria-expanded', 'false');
 }
 
-function closeApp() {
-    appWindow.hidden = true;
-}
-
 function openApp(appId) {
     if (!Object.prototype.hasOwnProperty.call(appNames, appId)) return;
-    appTitle.textContent = appNames[appId];
-    appContent.innerHTML = renderApp(appId);
-    appWindow.hidden = false;
-    highestWindow += 1;
-    appWindow.style.zIndex = String(highestWindow);
+    let appWindow = desktop.querySelector(`.app-window[data-app-window="${appId}"]`);
+    if (!appWindow) {
+        appWindow = appWindowTemplate.content.firstElementChild.cloneNode(true);
+        appWindow.id = `appWindow-${appId}`;
+        appWindow.dataset.appWindow = appId;
+        const title = appWindow.querySelector('.window-title');
+        title.id = `appTitle-${appId}`;
+        title.textContent = appNames[appId];
+        appWindow.setAttribute('aria-labelledby', title.id);
+        appContent = appWindow.querySelector('.app-content');
+        appContent.id = `appContent-${appId}`;
+        appContent.innerHTML = renderApp(appId);
+        desktop.appendChild(appWindow);
+        appWindow.hidden = false;
+        positionWindow(appWindow);
+        bindAppWindow(appWindow, appId);
+        addTaskbarButton(appId);
+        initializeApp(appId);
+    } else {
+        appWindow.hidden = false;
+        appContent = appWindow.querySelector('.app-content');
+    }
+
+    activateWindow(appWindow);
     closeStartMenu();
-    document.getElementById('welcomeWindow').hidden = true;
+}
+
+function initializeApp(appId) {
     if (appId === 'evolution') renderGeneration();
     if (appId === 'cpu') renderCpuStep();
     if (appId === 'hardware') validateHardware();
@@ -119,6 +157,270 @@ function openApp(appId) {
     if (appId === 'storage') initStorageApp();
     if (appId === 'systems') updateOsRecommendation();
 }
+
+function bindAppWindow(appWindow, appId) {
+    const content = appWindow.querySelector('.app-content');
+    appWindow.addEventListener('pointerdown', () => activateWindow(appWindow));
+    appWindow.querySelector('[data-minimize-window]').addEventListener('click', () => minimizeWindow(appWindow));
+    appWindow.querySelector('[data-toggle-maximize]').addEventListener('click', () => toggleMaximize(appWindow));
+    appWindow.querySelector('[data-close-app]').addEventListener('click', () => closeApp(appWindow));
+    content.addEventListener('click', (event) => {
+        activateWindow(appWindow);
+        appContent = content;
+        handleAppClick(event);
+    });
+    content.addEventListener('change', (event) => {
+        activateWindow(appWindow);
+        appContent = content;
+        handleAppChange(event);
+    });
+}
+
+function positionWindow(appWindow) {
+    const width = appWindow.offsetWidth;
+    const height = appWindow.offsetHeight;
+    const offset = windowSpawnIndex * (window.innerWidth < 650 ? 12 : 28);
+    const left = Math.min((window.innerWidth - width) / 2 + offset, window.innerWidth - width);
+    const top = Math.min((window.innerHeight - height - 42) / 2 + offset, window.innerHeight - height - 42);
+    appWindow.style.left = `${Math.max(0, left)}px`;
+    appWindow.style.top = `${Math.max(0, top)}px`;
+    appWindow.style.transform = 'none';
+    windowSpawnIndex += 1;
+}
+
+function addTaskbarButton(appId) {
+    const button = document.createElement('button');
+    button.className = 'taskbar-window-button';
+    button.type = 'button';
+    button.dataset.taskWindow = appId;
+    button.setAttribute('aria-label', `Mostrar u ocultar ${appNames[appId]}`);
+    button.setAttribute('aria-pressed', 'false');
+    const icon = document.createElement('span');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = appIcons[appId];
+    const label = document.createElement('span');
+    label.textContent = taskbarLabels[appId];
+    button.append(icon, label);
+    taskbarWindows.appendChild(button);
+}
+
+function activateWindow(appWindow) {
+    if (!appWindow || appWindow.hidden) return;
+    activeWindow = appWindow;
+    appContent = appWindow.querySelector('.app-content');
+    const backgroundWindows = [...desktop.querySelectorAll('.app-window:not([hidden])')]
+        .filter((window) => window !== appWindow)
+        .sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex));
+    backgroundWindows.forEach((window, index) => {
+        window.style.zIndex = String(index + 1);
+    });
+    appWindow.style.zIndex = String(backgroundWindows.length + 1);
+    taskbarWindows.querySelectorAll('[data-task-window]').forEach((button) => {
+        const isActive = button.dataset.taskWindow === appWindow.dataset.appWindow;
+        button.classList.toggle('is-active', isActive);
+        button.setAttribute('aria-pressed', String(isActive));
+    });
+}
+
+function minimizeWindow(appWindow) {
+    if (!appWindow || appWindow.hidden) return;
+    appWindow.hidden = true;
+    const taskbarButton = taskbarWindows.querySelector(`[data-task-window="${appWindow.dataset.appWindow}"]`);
+    if (taskbarButton) {
+        taskbarButton.classList.remove('is-active');
+        taskbarButton.setAttribute('aria-pressed', 'false');
+    }
+    if (activeWindow !== appWindow) return;
+    activeWindow = null;
+    appContent = null;
+    const remaining = [...desktop.querySelectorAll('.app-window:not([hidden])')];
+    if (remaining.length) {
+        const nextWindow = remaining.sort((a, b) => Number(b.style.zIndex) - Number(a.style.zIndex))[0];
+        activateWindow(nextWindow);
+    }
+}
+
+function toggleMaximize(appWindow) {
+    if (!appWindow) return;
+    const button = appWindow.querySelector('[data-toggle-maximize]');
+    if (appWindow.classList.contains('is-maximized')) {
+        const bounds = restoredBounds.get(appWindow);
+        if (bounds) {
+            appWindow.style.left = bounds.left;
+            appWindow.style.top = bounds.top;
+            appWindow.style.width = bounds.width;
+            appWindow.style.height = bounds.height;
+            appWindow.style.transform = bounds.transform;
+        }
+        appWindow.classList.remove('is-maximized');
+        button.textContent = '□';
+        button.setAttribute('aria-label', 'Maximizar ventana');
+        button.title = 'Maximizar';
+        button.setAttribute('aria-pressed', 'false');
+    } else {
+        restoredBounds.set(appWindow, {
+            left: appWindow.style.left,
+            top: appWindow.style.top,
+            width: appWindow.style.width,
+            height: appWindow.style.height,
+            transform: appWindow.style.transform
+        });
+        appWindow.style.left = '0px';
+        appWindow.style.top = '0px';
+        appWindow.style.width = '100vw';
+        appWindow.style.height = '100dvh';
+        appWindow.style.transform = 'none';
+        appWindow.classList.add('is-maximized');
+        button.textContent = '❐';
+        button.setAttribute('aria-label', 'Restaurar ventana');
+        button.title = 'Restaurar';
+        button.setAttribute('aria-pressed', 'true');
+    }
+    activateWindow(appWindow);
+}
+
+function closeApp(appWindow) {
+    if (!appWindow) return;
+    const appId = appWindow.dataset.appWindow;
+    const taskbarButton = taskbarWindows.querySelector(`[data-task-window="${appId}"]`);
+    if (taskbarButton) taskbarButton.remove();
+    appWindow.remove();
+    if (activeWindow === appWindow) {
+        activeWindow = null;
+        appContent = null;
+        const remaining = [...desktop.querySelectorAll('.app-window:not([hidden])')];
+        if (remaining.length) activateWindow(remaining.sort((a, b) => Number(b.style.zIndex) - Number(a.style.zIndex))[0]);
+    }
+}
+
+taskbarWindows.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-task-window]');
+    if (!button) return;
+    const appWindow = desktop.querySelector(`.app-window[data-app-window="${button.dataset.taskWindow}"]`);
+    if (!appWindow) return;
+    if (activeWindow === appWindow && !appWindow.hidden) {
+        minimizeWindow(appWindow);
+        return;
+    }
+    appWindow.hidden = false;
+    activateWindow(appWindow);
+});
+
+desktop.addEventListener('pointerdown', (event) => {
+    const resizeHandle = event.target.closest('[data-resize-window]');
+    if (resizeHandle) {
+        const appWindow = resizeHandle.closest('.app-window');
+        if (appWindow.classList.contains('is-maximized')) return;
+        const bounds = appWindow.getBoundingClientRect();
+        activateWindow(appWindow);
+        resizeState = {
+            appWindow,
+            pointerId: event.pointerId,
+            edges: resizeHandle.dataset.resizeWindow,
+            startX: event.clientX,
+            startY: event.clientY,
+            left: bounds.left,
+            top: bounds.top,
+            width: bounds.width,
+            height: bounds.height
+        };
+        resizeHandle.setPointerCapture(event.pointerId);
+        event.preventDefault();
+        return;
+    }
+
+    const titlebar = event.target.closest('.window-titlebar');
+    if (!titlebar || event.target.closest('.window-control')) return;
+    const appWindow = titlebar.closest('.app-window');
+    let bounds = appWindow.getBoundingClientRect();
+    activateWindow(appWindow);
+    if (appWindow.classList.contains('is-maximized')) {
+        const horizontalRatio = (event.clientX - bounds.left) / bounds.width;
+        const verticalOffset = Math.min(event.clientY - bounds.top, titlebar.offsetHeight - 4);
+        toggleMaximize(appWindow);
+        bounds = appWindow.getBoundingClientRect();
+        const offsetX = Math.min(bounds.width - 32, Math.max(32, bounds.width * horizontalRatio));
+        const minLeft = Math.min(0, 80 - bounds.width);
+        const maxLeft = window.innerWidth - 80;
+        const left = Math.max(minLeft, Math.min(event.clientX - offsetX, maxLeft));
+        const maxTop = Math.max(0, window.innerHeight - titlebar.offsetHeight);
+        const top = Math.max(0, Math.min(event.clientY - verticalOffset, maxTop));
+        appWindow.style.left = `${left}px`;
+        appWindow.style.top = `${top}px`;
+        bounds = appWindow.getBoundingClientRect();
+    }
+    appWindow.style.transform = 'none';
+    appWindow.style.left = `${bounds.left}px`;
+    appWindow.style.top = `${bounds.top}px`;
+    dragState = {
+        appWindow,
+        pointerId: event.pointerId,
+        offsetX: event.clientX - bounds.left,
+        offsetY: event.clientY - bounds.top,
+        titlebarHeight: titlebar.offsetHeight
+    };
+    titlebar.setPointerCapture(event.pointerId);
+    event.preventDefault();
+});
+
+desktop.addEventListener('pointermove', (event) => {
+    if (resizeState && resizeState.pointerId === event.pointerId) {
+        const minWidth = Math.min(320, window.innerWidth);
+        const minHeight = Math.min(200, window.innerHeight);
+        const deltaX = event.clientX - resizeState.startX;
+        const deltaY = event.clientY - resizeState.startY;
+        let left = resizeState.left;
+        let top = resizeState.top;
+        let width = resizeState.width;
+        let height = resizeState.height;
+
+        if (resizeState.edges.includes('e')) {
+            const maxWidth = Math.max(minWidth, window.innerWidth - Math.max(0, left));
+            width = Math.max(minWidth, Math.min(resizeState.width + deltaX, maxWidth));
+        } else if (resizeState.edges.includes('w')) {
+            const right = resizeState.left + resizeState.width;
+            width = Math.max(minWidth, resizeState.width - deltaX);
+            const maxWidth = Math.max(minWidth, Math.min(window.innerWidth, right));
+            width = Math.min(width, maxWidth);
+            left = right - width;
+        }
+
+        if (resizeState.edges.includes('s')) {
+            const maxHeight = Math.max(minHeight, window.innerHeight - Math.max(0, top));
+            height = Math.max(minHeight, Math.min(resizeState.height + deltaY, maxHeight));
+        } else if (resizeState.edges.includes('n')) {
+            const bottom = resizeState.top + resizeState.height;
+            height = Math.max(minHeight, resizeState.height - deltaY);
+            const maxHeight = Math.max(minHeight, Math.min(window.innerHeight, bottom));
+            height = Math.min(height, maxHeight);
+            top = bottom - height;
+        }
+
+        resizeState.appWindow.style.left = `${left}px`;
+        resizeState.appWindow.style.top = `${top}px`;
+        resizeState.appWindow.style.width = `${width}px`;
+        resizeState.appWindow.style.height = `${height}px`;
+        return;
+    }
+    if (!dragState || dragState.pointerId !== event.pointerId) return;
+    const bounds = dragState.appWindow.getBoundingClientRect();
+    const minLeft = Math.min(0, 80 - bounds.width);
+    const left = Math.max(minLeft, Math.min(event.clientX - dragState.offsetX, window.innerWidth - 80));
+    const maxTop = Math.max(0, window.innerHeight - dragState.titlebarHeight);
+    const top = Math.max(0, Math.min(event.clientY - dragState.offsetY, maxTop));
+    dragState.appWindow.style.left = `${left}px`;
+    dragState.appWindow.style.top = `${top}px`;
+});
+
+desktop.addEventListener('pointerup', (event) => {
+    if (dragState && dragState.pointerId === event.pointerId) dragState = null;
+    if (resizeState && resizeState.pointerId === event.pointerId) resizeState = null;
+});
+
+desktop.addEventListener('pointercancel', () => {
+    dragState = null;
+    resizeState = null;
+});
 
 document.querySelectorAll('[data-app]').forEach((button) => {
     button.addEventListener('click', () => openApp(button.dataset.app));
@@ -133,10 +435,6 @@ document.querySelectorAll('[data-close]').forEach((button) => {
     });
 });
 
-document.getElementById('welcomeWindow').querySelector('.retro-button').addEventListener('click', () => {
-    document.getElementById('welcomeWindow').hidden = true;
-});
-
 startButton.addEventListener('click', () => {
     startMenu.hidden = !startMenu.hidden;
     startButton.setAttribute('aria-expanded', String(!startMenu.hidden));
@@ -149,15 +447,17 @@ document.addEventListener('click', (event) => {
 document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
         closeStartMenu();
-        closeApp();
+        closeApp(activeWindow);
     }
 });
 
 document.getElementById('shutDownButton').addEventListener('click', () => {
     closeStartMenu();
-    closeApp();
+    desktop.querySelectorAll('.app-window').forEach((appWindow) => appWindow.remove());
+    taskbarWindows.replaceChildren();
+    activeWindow = null;
+    appContent = null;
     desktop.hidden = true;
-    document.getElementById('welcomeWindow').hidden = false;
     powerScreen.hidden = false;
     powerScreen.classList.remove('is-starting');
     powerButton.disabled = false;
@@ -165,7 +465,7 @@ document.getElementById('shutDownButton').addEventListener('click', () => {
     window.clearInterval(clockTimer);
 });
 
-appContent.addEventListener('click', (event) => {
+function handleAppClick(event) {
     const button = event.target.closest('[data-action]');
     if (!button) return;
 
@@ -176,6 +476,9 @@ appContent.addEventListener('click', (event) => {
             break;
         case 'bus-mode':
             renderBusMode(button.dataset.mode);
+            break;
+        case 'flash':
+            selectFlash(button.dataset.flash);
             break;
         case 'convert':
             convertNumber();
@@ -225,13 +528,13 @@ appContent.addEventListener('click', (event) => {
             updateOsRecommendation();
             break;
     }
-});
+}
 
-appContent.addEventListener('change', (event) => {
+function handleAppChange(event) {
     if (event.target.matches('[data-hardware]')) validateHardware();
     if (event.target.matches('[data-os]')) updateOsRecommendation();
     if (event.target.matches('[data-boolean]')) renderBoolean();
-});
+}
 
 function renderApp(appId) {
     const pages = {
@@ -525,7 +828,7 @@ function renderStorageApp() {
     return `${appIntro('PILAR 05 · UNIDADES 2.5, 3 Y 4', 'Los datos no se cuidan solos', 'Compara cómo guardan bits las unidades y diseña un respaldo que sobreviva a un mal día.')}
         <section class="lab-panel">
             <div class="panel-heading"><div><span class="eyebrow">SSD NAND · BITS POR CELDA</span><h3>¿Cuántos estados caben en cada celda?</h3></div><span class="pixel-stamp">NAND</span></div>
-            <div class="flash-selector"><button class="is-selected" type="button" data-flash="SLC">SLC</button><button type="button" data-flash="MLC">MLC</button><button type="button" data-flash="TLC">TLC</button><button type="button" data-flash="QLC">QLC</button></div>
+            <div class="flash-selector"><button class="is-selected" type="button" data-action="flash" data-flash="SLC">SLC</button><button type="button" data-action="flash" data-flash="MLC">MLC</button><button type="button" data-action="flash" data-flash="TLC">TLC</button><button type="button" data-action="flash" data-flash="QLC">QLC</button></div>
             <div class="flash-result" id="flashResult"></div>
             <div class="storage-compare"><article><span>🧲 HDD</span><p>Guarda bits como cambios magnéticos en platos giratorios. Gran capacidad; partes móviles y acceso mecánico.</p></article><article><span>⚡ SSD NAND</span><p>Guarda carga eléctrica en celdas sin partes móviles. SLC→QLC guarda más bits/celda, normalmente con menor resistencia de escritura.</p></article></div>
             <div class="control-grid"><label>Tiempo sin energía (meses)<input id="retentionMonths" type="number" min="0" max="120" value="12"></label><label>Temperatura de almacenamiento<select id="retentionTemperature"><option value="25">Fresca · 25 °C</option><option value="40">Templada · 40 °C</option><option value="55">Caliente · 55 °C</option></select></label></div>
@@ -552,40 +855,43 @@ function renderStorageApp() {
 }
 
 function initStorageApp() {
+    const content = appContent;
+    selectFlash('TLC');
+    const updateRetention = () => renderRetention(content);
+    content.querySelector('#retentionMonths').addEventListener('input', updateRetention);
+    content.querySelector('#retentionTemperature').addEventListener('change', updateRetention);
+    const caseSelect = content.querySelector('#diagnosisCase');
+    const answerSelect = content.querySelector('#diagnosisAnswer');
+    const updateAnswers = () => {
+        answerSelect.innerHTML = diagnosisCases[caseSelect.value].answers.map((answer, index) => `<option value="${index}">${answer}</option>`).join('');
+    };
+    caseSelect.addEventListener('change', updateAnswers);
+    updateAnswers();
+    updateRetention();
+}
+
+function selectFlash(type) {
     const details = {
         SLC: ['1 bit', '2 estados por celda', 'Mayor resistencia de escritura y coste por bit; habitual en usos especializados.'],
         MLC: ['2 bits', '4 estados por celda', 'Más capacidad que SLC; resistencia intermedia según implementación.'],
         TLC: ['3 bits', '8 estados por celda', 'Más densidad; controlador y nivelación de desgaste ayudan a gestionar escrituras.'],
         QLC: ['4 bits', '16 estados por celda', 'Alta densidad y menor coste por bit; resistencia de escritura generalmente menor.']
     };
-    appContent.querySelectorAll('[data-flash]').forEach((button) => {
-        button.addEventListener('click', () => {
-            appContent.querySelectorAll('[data-flash]').forEach((item) => item.classList.toggle('is-selected', item === button));
-            const [bits, states, description] = details[button.dataset.flash];
-            appContent.querySelector('#flashResult').innerHTML = `<strong>${button.dataset.flash} · ${bits}</strong><span>${states}</span><p>${description}</p>`;
-        });
-    });
-    appContent.querySelector('[data-flash="TLC"]').click();
-    const updateRetention = () => {
-        const months = Number(appContent.querySelector('#retentionMonths').value);
-        const temperature = Number(appContent.querySelector('#retentionTemperature').value);
-        const bits = { SLC: 1, MLC: 2, TLC: 3, QLC: 4 }[appContent.querySelector('.flash-selector .is-selected').dataset.flash];
-        const score = Math.max(0, months) / 24 + Math.max(0, temperature - 25) / 30 + (bits - 1) * 0.35;
-        const level = score < 1 ? 'MENOR' : score < 2 ? 'ELEVADA' : 'MAYOR';
-        const className = score < 1 ? 'build-pass' : score < 2 ? 'build-warn' : 'build-fail';
-        appContent.querySelector('#retentionResult').innerHTML = `<span class="build-status ${className}">TENDENCIA DE RIESGO: ${level}</span><p>${appContent.querySelector('.flash-selector .is-selected').dataset.flash} · ${months} meses · ${temperature} °C. Cuantas más cargas por celda, más sensible suele ser la retención al desgaste; el calor y el tiempo elevan el riesgo. Mantén varias copias y verifica su integridad.</p>`;
-    };
-    appContent.querySelectorAll('[data-flash]').forEach((button) => button.addEventListener('click', updateRetention));
-    appContent.querySelector('#retentionMonths').addEventListener('input', updateRetention);
-    appContent.querySelector('#retentionTemperature').addEventListener('change', updateRetention);
-    updateRetention();
-    const caseSelect = appContent.querySelector('#diagnosisCase');
-    const answerSelect = appContent.querySelector('#diagnosisAnswer');
-    const updateAnswers = () => {
-        answerSelect.innerHTML = diagnosisCases[caseSelect.value].answers.map((answer, index) => `<option value="${index}">${answer}</option>`).join('');
-    };
-    caseSelect.addEventListener('change', updateAnswers);
-    updateAnswers();
+    appContent.querySelectorAll('[data-flash]').forEach((button) => button.classList.toggle('is-selected', button.dataset.flash === type));
+    const [bits, states, description] = details[type];
+    appContent.querySelector('#flashResult').innerHTML = `<strong>${type} · ${bits}</strong><span>${states}</span><p>${description}</p>`;
+    renderRetention(appContent);
+}
+
+function renderRetention(content) {
+    const months = Number(content.querySelector('#retentionMonths').value);
+    const temperature = Number(content.querySelector('#retentionTemperature').value);
+    const selected = content.querySelector('.flash-selector .is-selected').dataset.flash;
+    const bits = { SLC: 1, MLC: 2, TLC: 3, QLC: 4 }[selected];
+    const score = Math.max(0, months) / 24 + Math.max(0, temperature - 25) / 30 + (bits - 1) * 0.35;
+    const level = score < 1 ? 'MENOR' : score < 2 ? 'ELEVADA' : 'MAYOR';
+    const className = score < 1 ? 'build-pass' : score < 2 ? 'build-warn' : 'build-fail';
+    content.querySelector('#retentionResult').innerHTML = `<span class="build-status ${className}">TENDENCIA DE RIESGO: ${level}</span><p>${selected} · ${months} meses · ${temperature} °C. Cuantas más cargas por celda, más sensible suele ser la retención al desgaste; el calor y el tiempo elevan el riesgo. Mantén varias copias y verifica su integridad.</p>`;
 }
 
 function auditBackup() {

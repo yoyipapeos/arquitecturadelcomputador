@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#050608">
-    <title>RetroOS — Laboratorio de Arquitectura</title>
+    <title>RetroOS</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -23,15 +23,11 @@
                 <div class="boot-brand"><span class="boot-mark">R</span> RetroOS</div>
                 <p id="bootMessage">Iniciando sistema...</p>
                 <div class="boot-progress" role="progressbar" aria-label="Progreso de inicio"><span id="bootProgress"></span></div>
-                <span class="boot-caption">Preparando tu laboratorio virtual</span>
+                <span class="boot-caption">Iniciando</span>
             </div>
         </section>
 
         <section class="desktop" id="desktop" aria-label="Escritorio RetroOS" hidden>
-            <div class="desktop-heading">
-                <span>LABORATORIO DE ARQUITECTURA</span>
-                <span>6 PILARES · 14 EXPERIMENTOS · 1 COMPUTADORA</span>
-            </div>
             <div class="desktop-icons" aria-label="Aplicaciones del laboratorio">
                 <button class="desktop-icon" type="button" data-app="evolution">
                     <span class="icon-art" aria-hidden="true">🧬</span><span>Máquinas del tiempo</span>
@@ -49,47 +45,42 @@
                     <span class="icon-art" aria-hidden="true">🛡️</span><span>Rescate de datos</span>
                 </button>
                 <button class="desktop-icon" type="button" data-app="systems">
-                    <span class="icon-art" aria-hidden="true">🪟</span><span>Dentro del SO</span>
+                    <span class="icon-art" aria-hidden="true">💻</span><span>Dentro del SO</span>
                 </button>
             </div>
 
-            <section class="retro-window welcome-window" id="welcomeWindow" aria-labelledby="welcomeTitle">
-                <header class="window-titlebar">
-                    <span id="welcomeTitle">🧪 Centro de misiones</span>
-                    <button class="window-close" type="button" aria-label="Cerrar ventana" data-close="welcomeWindow">×</button>
-                </header>
-                <div class="window-content welcome-content">
-                    <div class="welcome-heading">
-                        <span class="welcome-logo" aria-hidden="true">R</span>
-                        <div>
-                            <p class="eyebrow">LABORATORIO VIRTUAL · ARQUITECTURA</p>
-                            <h1>Tu misión: entender qué pasa dentro.</h1>
+            <template id="appWindowTemplate">
+                <section class="retro-window app-window" aria-label="Ventana de aplicación" hidden>
+                    <header class="window-titlebar">
+                        <span class="window-title">Aplicación</span>
+                        <div class="window-controls">
+                            <button class="window-control" type="button" aria-label="Minimizar ventana" title="Minimizar" data-minimize-window>−</button>
+                            <button class="window-control" type="button" aria-label="Maximizar ventana" title="Maximizar" data-toggle-maximize>□</button>
+                            <button class="window-control window-close" type="button" aria-label="Cerrar ventana" title="Cerrar" data-close-app>×</button>
                         </div>
-                    </div>
-                    <p>Abre una aplicación, prueba los controles y descubre por qué cada bit cuenta.</p>
-                    <div class="mission-chips"><span>01 Evolución</span><span>02 Datos</span><span>03 Hardware</span><span>04 CPU</span><span>05 Respaldo</span><span>06 Sistemas</span></div>
-                    <button class="retro-button" type="button" data-close="welcomeWindow">¡A experimentar!</button>
-                </div>
-            </section>
-
-            <section class="retro-window app-window" id="appWindow" aria-labelledby="appTitle" hidden>
-                <header class="window-titlebar">
-                    <span id="appTitle">Laboratorio</span>
-                    <button class="window-close" id="closeAppButton" type="button" aria-label="Cerrar aplicación">×</button>
-                </header>
-                <div class="window-content app-content" id="appContent"></div>
-            </section>
+                    </header>
+                    <div class="window-content app-content"></div>
+                    <div class="window-resize-edge window-resize-n" data-resize-window="n" aria-hidden="true"></div>
+                    <div class="window-resize-edge window-resize-e" data-resize-window="e" aria-hidden="true"></div>
+                    <div class="window-resize-edge window-resize-s" data-resize-window="s" aria-hidden="true"></div>
+                    <div class="window-resize-edge window-resize-w" data-resize-window="w" aria-hidden="true"></div>
+                    <div class="window-resize-edge window-resize-ne" data-resize-window="ne" aria-hidden="true"></div>
+                    <div class="window-resize-edge window-resize-nw" data-resize-window="nw" aria-hidden="true"></div>
+                    <div class="window-resize-edge window-resize-sw" data-resize-window="sw" aria-hidden="true"></div>
+                    <button class="window-resize-handle window-resize-edge window-resize-se" type="button" aria-label="Cambiar tamaño de ventana" title="Arrastrar para cambiar tamaño" data-resize-window="se"><span aria-hidden="true">⋱</span></button>
+                </section>
+            </template>
 
             <div class="start-menu" id="startMenu" hidden>
-                <div class="start-menu-brand"><span>RetroOS</span><small>Laboratorio de Arquitectura</small></div>
-                <button type="button" data-app="evolution"><span>🧬</span> 1 · Máquinas del tiempo</button>
-                <button type="button" data-app="numbers"><span>🔢</span> 2 · Bit a bit</button>
-                <button type="button" data-app="hardware"><span>🧩</span> 3 · Arma tu PC</button>
-                <button type="button" data-app="cpu"><span>⚙️</span> 4 · CPU en acción</button>
-                <button type="button" data-app="storage"><span>🛡️</span> 5 · Rescate de datos</button>
-                <button type="button" data-app="systems"><span>🪟</span> 6 · Dentro del SO</button>
+                <div class="start-menu-brand"><span>RetroOS</span><small>Escritorio clásico</small></div>
+                <button type="button" data-app="evolution"><span>🧬</span> Máquinas del tiempo</button>
+                <button type="button" data-app="numbers"><span>🔢</span> Bit a bit</button>
+                <button type="button" data-app="hardware"><span>🧩</span> Arma tu PC</button>
+                <button type="button" data-app="cpu"><span>⚙️</span> CPU en acción</button>
+                <button type="button" data-app="storage"><span>🛡️</span> Rescate de datos</button>
+                <button type="button" data-app="systems"><span>💻</span> Dentro del SO</button>
                 <div class="start-menu-divider"></div>
-                <button type="button" id="shutDownButton"><span>⏻</span> Apagar laboratorio</button>
+                <button type="button" id="shutDownButton"><span>⏻</span> Apagar sistema</button>
             </div>
 
             <footer class="taskbar">
@@ -97,7 +88,7 @@
                     <span class="start-logo" aria-hidden="true">R</span> Inicio
                 </button>
                 <div class="taskbar-divider"></div>
-                <span class="taskbar-label">Laboratorio de Arquitectura</span>
+                <div class="taskbar-windows" id="taskbarWindows" aria-label="Ventanas abiertas"></div>
                 <div class="taskbar-tray"><span class="tray-indicator" aria-hidden="true">◉</span><time id="clock"></time></div>
             </footer>
         </section>

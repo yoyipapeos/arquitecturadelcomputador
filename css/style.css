@@ -112,8 +112,7 @@ button {
 }
 
 .boot-mark,
-.start-logo,
-.welcome-logo {
+.start-logo {
     display: inline-grid;
     place-items: center;
     color: #fff;
@@ -168,17 +167,17 @@ button {
 }
 
 .desktop-icons {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, 92px);
     align-items: flex-start;
-    gap: 8px;
-    padding: 58px 12px 58px;
+    gap: 12px 8px;
+    padding: 18px 12px 58px;
 }
 
 .desktop-icon {
     display: flex;
-    width: 82px;
-    min-height: 76px;
+    width: 92px;
+    min-height: 82px;
     flex-direction: column;
     align-items: center;
     gap: 4px;
@@ -225,15 +224,105 @@ button {
     animation: window-open 180ms ease-out both;
 }
 
-.welcome-window {
-    width: min(470px, calc(100vw - 28px));
-}
-
 .app-window {
     display: flex;
     width: min(960px, calc(100vw - 24px));
     height: min(790px, calc(100dvh - 58px));
     flex-direction: column;
+    min-width: min(320px, calc(100vw - 24px));
+    min-height: min(200px, calc(100dvh - 58px));
+}
+
+.app-window.is-maximized {
+    max-width: none;
+    max-height: none;
+}
+
+.app-window.is-maximized .window-resize-edge {
+    display: none;
+}
+
+.window-resize-edge {
+    position: absolute;
+    z-index: 3;
+    touch-action: none;
+}
+
+.window-resize-n,
+.window-resize-s {
+    right: 12px;
+    left: 12px;
+    height: 8px;
+    cursor: ns-resize;
+}
+
+.window-resize-n {
+    top: 0;
+}
+
+.window-resize-s {
+    bottom: 0;
+}
+
+.window-resize-e,
+.window-resize-w {
+    top: 12px;
+    bottom: 12px;
+    width: 8px;
+    cursor: ew-resize;
+}
+
+.window-resize-e {
+    right: 0;
+}
+
+.window-resize-w {
+    left: 0;
+}
+
+.window-resize-ne,
+.window-resize-nw,
+.window-resize-se,
+.window-resize-sw {
+    width: 14px;
+    height: 14px;
+    cursor: nwse-resize;
+}
+
+.window-resize-ne,
+.window-resize-sw {
+    cursor: nesw-resize;
+}
+
+.window-resize-ne {
+    top: 0;
+    right: 0;
+}
+
+.window-resize-nw {
+    top: 0;
+    left: 0;
+}
+
+.window-resize-se {
+    right: 0;
+    bottom: 0;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    color: #333;
+    background: #c0c0c0;
+    border: 0;
+    font: 700 14px/1 "Courier New", monospace;
+}
+
+.window-resize-sw {
+    bottom: 0;
+    left: 0;
+}
+
+.window-resize-handle span {
+    transform: translate(1px, -1px);
 }
 
 .app-window .window-content {
@@ -257,8 +346,11 @@ button {
     padding: 3px 4px 3px 8px;
     color: #fff;
     background: linear-gradient(90deg, #000080, #1084d0);
+    cursor: move;
     font-size: 13px;
     font-weight: 700;
+    touch-action: none;
+    user-select: none;
 }
 
 .window-titlebar > span {
@@ -267,7 +359,13 @@ button {
     white-space: nowrap;
 }
 
-.window-close {
+.window-controls {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 3px;
+}
+
+.window-control {
     display: grid;
     width: 20px;
     height: 20px;
@@ -282,6 +380,15 @@ button {
     font-weight: 700;
     line-height: 1;
     cursor: pointer;
+    touch-action: manipulation;
+}
+
+.window-control:not(.window-close) {
+    font-size: 15px;
+}
+
+.window-close {
+    font-size: 17px;
 }
 
 .window-content {
@@ -298,25 +405,6 @@ button {
 .window-content p {
     margin: 8px 0;
     line-height: 1.5;
-}
-
-.welcome-heading {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-}
-
-.welcome-logo {
-    width: 50px;
-    height: 50px;
-    flex: 0 0 auto;
-    font-size: 33px;
-    transform: skew(-7deg);
-}
-
-.welcome-heading p {
-    margin: 0;
-    color: #555;
 }
 
 .window-content hr {
@@ -341,7 +429,7 @@ button {
 }
 
 .retro-button:active,
-.window-close:active,
+.window-control:active,
 .start-button:active {
     border-color: #404040 #fff #fff #404040;
 }
@@ -357,7 +445,7 @@ button {
     position: absolute;
     bottom: 42px;
     left: 4px;
-    z-index: 10;
+    z-index: 1000;
     width: 220px;
     padding: 4px;
     background: #c0c0c0;
@@ -459,6 +547,56 @@ button {
     border-left: 1px solid #808080;
 }
 
+.taskbar-windows {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.taskbar-windows::-webkit-scrollbar {
+    display: none;
+}
+
+.taskbar-window-button {
+    display: flex;
+    min-width: 90px;
+    max-width: 170px;
+    height: 32px;
+    flex: 0 1 150px;
+    align-items: center;
+    gap: 6px;
+    overflow: hidden;
+    padding: 2px 7px;
+    color: #111;
+    background: #c0c0c0;
+    border: 2px solid;
+    border-color: #fff #404040 #404040 #fff;
+    font-size: 11px;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.taskbar-window-button > span:first-child {
+    flex: 0 0 auto;
+    font-size: 15px;
+}
+
+.taskbar-window-button > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.taskbar-window-button.is-active {
+    background: #d3d3d3;
+    border-color: #404040 #fff #fff #404040;
+    font-weight: 700;
+}
+
 .taskbar-tray {
     display: flex;
     height: 30px;
@@ -475,38 +613,6 @@ button {
 .tray-indicator {
     color: #087c7c;
     font-size: 14px;
-}
-
-.desktop-heading {
-    position: absolute;
-    top: 20px;
-    right: 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    color: #c9eeee;
-    font: 10px/1.3 "Courier New", monospace;
-    letter-spacing: .12em;
-    text-align: right;
-    text-shadow: 1px 1px #005959;
-}
-
-.desktop-heading span:first-child {
-    color: #fff;
-    font-size: 12px;
-    font-weight: 700;
-}
-
-.taskbar-label {
-    overflow: hidden;
-    color: #333;
-    font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.welcome-content {
-    padding: 22px;
 }
 
 .eyebrow,
@@ -537,36 +643,6 @@ button {
     color: #555;
     font-size: 12px;
     line-height: 1.55;
-}
-
-.welcome-heading .eyebrow {
-    margin-bottom: 5px;
-    color: #067378;
-}
-
-.welcome-heading h1 {
-    margin: 0;
-    font-size: 19px;
-    line-height: 1.25;
-}
-
-.welcome-content > p {
-    margin-top: 16px;
-}
-
-.mission-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 14px;
-}
-
-.mission-chips span {
-    padding: 5px 7px;
-    color: #07545b;
-    background: #d7eeee;
-    border: 1px solid #8bbbbb;
-    font: 700 10px "Courier New", monospace;
 }
 
 .app-content .lab-panel {
@@ -1259,13 +1335,13 @@ button {
 }
 
 @keyframes desktop-appear {
-    from { opacity: 0; transform: scale(1.025); }
-    to { opacity: 1; transform: scale(1); }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 @keyframes window-open {
-    from { opacity: 0; transform: translate(-50%, -48%) scale(.97); }
-    to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 @keyframes menu-open {
@@ -1275,25 +1351,14 @@ button {
 
 @media (max-width: 520px) {
     .desktop-icons {
-        flex-direction: row;
-        flex-wrap: wrap;
-        gap: 8px;
-        padding: 58px 8px;
+        grid-template-columns: repeat(2, 88px);
+        gap: 8px 4px;
+        padding: 14px 8px 58px;
     }
 
     .desktop-icon {
-        width: 82px;
+        width: 88px;
         min-height: 64px;
-    }
-
-    .welcome-window .window-content {
-        padding: 16px;
-    }
-
-    .desktop-heading {
-        top: 12px;
-        right: 12px;
-        font-size: 8px;
     }
 
     .app-window {
@@ -1365,9 +1430,18 @@ button {
         text-align: center;
     }
 
-    .taskbar-label {
+    .taskbar-window-button {
+        min-width: 40px;
+        width: 40px;
+        flex: 0 0 40px;
+        justify-content: center;
+        padding: 2px;
+    }
+
+    .taskbar-window-button > span:last-child {
         display: none;
     }
+
 }
 
 @media (prefers-reduced-motion: reduce) {
