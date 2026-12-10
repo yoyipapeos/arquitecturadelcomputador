@@ -54,24 +54,25 @@ button {
 
 .power-button {
     display: grid;
-    width: 82px;
-    height: 82px;
-    padding: 21px;
+    width: 96px;
+    height: 96px;
+    padding: 24px;
     place-items: center;
-    color: #b7c5d8;
-    background: transparent;
-    border: 1px solid #252b34;
+    color: #f1f7ff;
+    background: radial-gradient(circle, #131c29 0%, #080c12 72%);
+    border: 2px solid #7187a2;
     border-radius: 50%;
     cursor: pointer;
+    box-shadow: 0 0 0 8px #ffffff08, 0 0 32px #60a5fa33, 0 12px 40px #0009;
     transition: color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
 .power-button:hover,
 .power-button:focus-visible {
-    color: #e8f4ff;
-    border-color: #9dc8f6;
+    color: #fff;
+    border-color: #c8e2ff;
     outline: none;
-    box-shadow: 0 0 28px #68aaff44, inset 0 0 18px #68aaff18;
+    box-shadow: 0 0 0 10px #ffffff10, 0 0 40px #68aaff77, inset 0 0 18px #68aaff24;
 }
 
 .power-button:active {
