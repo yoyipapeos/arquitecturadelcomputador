@@ -23,8 +23,23 @@ const soundFiles = {
     criticalStop: 'critical stop.mp3',
     programError: 'program error.mp3'
 };
+const fallbackTones = {
+    startup: [[392, 0.12], [523, 0.12], [659, 0.24]],
+    menuPopup: [[740, 0.07]],
+    menuCommand: [[620, 0.06]],
+    minimize: [[660, 0.08], [440, 0.09]],
+    maximize: [[440, 0.08], [660, 0.11]],
+    restoreDown: [[660, 0.08], [440, 0.09]],
+    restoreUp: [[440, 0.08], [660, 0.11]],
+    exitWindows: [[659, 0.12], [523, 0.13], [392, 0.25]],
+    asterisk: [[700, 0.08], [880, 0.12]],
+    exclamation: [[620, 0.12], [480, 0.15]],
+    criticalStop: [[330, 0.15], [220, 0.2]],
+    programError: [[420, 0.1], [320, 0.12], [240, 0.15]]
+};
 const soundPlayers = new Map();
 const reportedSoundErrors = new Set();
+let soundContext = null;
 
 const appNames = {
     evolution: '🧬 1 · Máquinas del tiempo',
@@ -110,6 +125,11 @@ function playSound(name) {
     const file = soundFiles[name];
     if (!file) throw new Error(`Sonido no configurado: ${name}`);
 
+    if (window.location.hostname.endsWith('.github.io')) {
+        playFallbackSound(name);
+        return;
+    }
+
     let player = soundPlayers.get(name);
     if (!player) {
         player = new Audio(`assets/${encodeURI(file)}`);
@@ -124,9 +144,48 @@ function playSound(name) {
         if (error.name === 'AbortError') return;
         if (!reportedSoundErrors.has(name)) {
             reportedSoundErrors.add(name);
-            console.error(`No se pudo reproducir assets/${file}`, error);
+            console.warn(`No se pudo reproducir assets/${file}; se usará el sonido alternativo.`, error);
         }
+        playFallbackSound(name);
     });
+}
+
+function playFallbackSound(name) {
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) {
+        if (!reportedSoundErrors.has(name)) {
+            reportedSoundErrors.add(name);
+            console.warn('Web Audio API no está disponible; no se pudo reproducir el sonido.');
+        }
+        return;
+    }
+
+    if (!soundContext) soundContext = new AudioContextConstructor();
+    const playSequence = () => {
+        let startAt = soundContext.currentTime + 0.01;
+        fallbackTones[name].forEach(([frequency, duration]) => {
+            const oscillator = soundContext.createOscillator();
+            const gain = soundContext.createGain();
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(frequency, startAt);
+            gain.gain.setValueAtTime(0.0001, startAt);
+            gain.gain.exponentialRampToValueAtTime(0.1, startAt + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+            oscillator.connect(gain);
+            gain.connect(soundContext.destination);
+            oscillator.start(startAt);
+            oscillator.stop(startAt + duration + 0.01);
+            startAt += duration + 0.035;
+        });
+    };
+
+    if (soundContext.state === 'suspended') {
+        soundContext.resume().then(playSequence).catch((error) => {
+            console.error('No se pudo iniciar el audio alternativo.', error);
+        });
+        return;
+    }
+    playSequence();
 }
 
 powerButton.addEventListener('click', startSystem);
