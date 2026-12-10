@@ -9,6 +9,23 @@ const appWindowTemplate = document.getElementById('appWindowTemplate');
 const taskbarWindows = document.getElementById('taskbarWindows');
 const clock = document.getElementById('clock');
 
+const soundFiles = {
+    startup: 'startup.mp3',
+    menuPopup: 'menu popup.mp3',
+    menuCommand: 'menu command.mp3',
+    minimize: 'minimize.mp3',
+    maximize: 'maximize.mp3',
+    restoreDown: 'restore down.mp3',
+    restoreUp: 'restore up.mp3',
+    exitWindows: 'exit windows.mp3',
+    asterisk: 'asterisk.mp3',
+    exclamation: 'exclamation.mp3',
+    criticalStop: 'critical stop.mp3',
+    programError: 'program error.mp3'
+};
+const soundPlayers = new Map();
+const reportedSoundErrors = new Set();
+
 const appNames = {
     evolution: '🧬 1 · Máquinas del tiempo',
     numbers: '🔢 2 · Bit a bit',
@@ -89,11 +106,35 @@ let resizeState = null;
 let clockTimer;
 const restoredBounds = new WeakMap();
 
+function playSound(name) {
+    const file = soundFiles[name];
+    if (!file) throw new Error(`Sonido no configurado: ${name}`);
+
+    let player = soundPlayers.get(name);
+    if (!player) {
+        player = new Audio(`assets/${encodeURI(file)}`);
+        player.preload = 'auto';
+        player.volume = 0.35;
+        soundPlayers.set(name, player);
+    }
+
+    player.pause();
+    player.currentTime = 0;
+    player.play().catch((error) => {
+        if (error.name === 'AbortError') return;
+        if (!reportedSoundErrors.has(name)) {
+            reportedSoundErrors.add(name);
+            console.error(`No se pudo reproducir assets/${file}`, error);
+        }
+    });
+}
+
 powerButton.addEventListener('click', startSystem);
 
 function startSystem() {
     if (isStarting) return;
     isStarting = true;
+    playSound('startup');
     powerButton.disabled = true;
     powerScreen.classList.add('is-starting');
     window.setTimeout(() => {
@@ -122,6 +163,7 @@ function closeStartMenu() {
 
 function openApp(appId) {
     if (!Object.prototype.hasOwnProperty.call(appNames, appId)) return;
+    playSound('menuCommand');
     let appWindow = desktop.querySelector(`.app-window[data-app-window="${appId}"]`);
     if (!appWindow) {
         appWindow = appWindowTemplate.content.firstElementChild.cloneNode(true);
@@ -224,6 +266,7 @@ function activateWindow(appWindow) {
 
 function minimizeWindow(appWindow) {
     if (!appWindow || appWindow.hidden) return;
+    playSound('minimize');
     appWindow.hidden = true;
     const taskbarButton = taskbarWindows.querySelector(`[data-task-window="${appWindow.dataset.appWindow}"]`);
     if (taskbarButton) {
@@ -244,6 +287,7 @@ function toggleMaximize(appWindow) {
     if (!appWindow) return;
     const button = appWindow.querySelector('[data-toggle-maximize]');
     if (appWindow.classList.contains('is-maximized')) {
+        playSound('restoreDown');
         const bounds = restoredBounds.get(appWindow);
         if (bounds) {
             appWindow.style.left = bounds.left;
@@ -258,6 +302,7 @@ function toggleMaximize(appWindow) {
         button.title = 'Maximizar';
         button.setAttribute('aria-pressed', 'false');
     } else {
+        playSound('maximize');
         restoredBounds.set(appWindow, {
             left: appWindow.style.left,
             top: appWindow.style.top,
@@ -302,6 +347,7 @@ taskbarWindows.addEventListener('click', (event) => {
         minimizeWindow(appWindow);
         return;
     }
+    if (appWindow.hidden) playSound('restoreUp');
     appWindow.hidden = false;
     activateWindow(appWindow);
 });
@@ -436,8 +482,10 @@ document.querySelectorAll('[data-close]').forEach((button) => {
 });
 
 startButton.addEventListener('click', () => {
+    const opening = startMenu.hidden;
     startMenu.hidden = !startMenu.hidden;
     startButton.setAttribute('aria-expanded', String(!startMenu.hidden));
+    if (opening) playSound('menuPopup');
 });
 
 document.addEventListener('click', (event) => {
@@ -452,6 +500,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 document.getElementById('shutDownButton').addEventListener('click', () => {
+    playSound('exitWindows');
     closeStartMenu();
     desktop.querySelectorAll('.app-window').forEach((appWindow) => appWindow.remove());
     taskbarWindows.replaceChildren();
@@ -490,7 +539,7 @@ function handleAppClick(event) {
             renderBoolean();
             break;
         case 'validate-hardware':
-            validateHardware();
+            validateHardware(true);
             break;
         case 'bandwidth':
             calculateBandwidth();
@@ -630,6 +679,7 @@ function convertNumber() {
     const raw = input.value.trim();
     const value = Number.parseInt(raw, from);
     if (!raw || !Number.isSafeInteger(value) || value < 0 || value.toString(from) !== raw.toLowerCase()) {
+        playSound('programError');
         output.innerHTML = '<strong>Ese numeral no corresponde a la base elegida.</strong><p>Usa dígitos válidos y un entero no negativo. Por ejemplo, en base 2 solo se permiten 0 y 1.</p>';
         return;
     }
@@ -643,6 +693,7 @@ function calculateStorage() {
     const speed = Number(appContent.querySelector('#networkMbps').value);
     const output = appContent.querySelector('#storageResult');
     if (!Number.isFinite(size) || size <= 0 || !Number.isFinite(speed) || speed <= 0) {
+        playSound('exclamation');
         output.innerHTML = '<strong>Introduce un tamaño y una velocidad mayores que cero.</strong>';
         return;
     }
@@ -696,7 +747,7 @@ function renderHardwareApp() {
         </section>`;
 }
 
-function validateHardware() {
+function validateHardware(playFeedback = false) {
     const result = appContent.querySelector('#hardwareResult');
     if (!result) return;
     const profile = appContent.querySelector('#pcProfile').value;
@@ -721,6 +772,7 @@ function validateHardware() {
     if (drive === 'hdd' && profile !== 'office') notes.push('Un HDD es válido para capacidad, pero su latencia puede ralentizar cargas; un SSD ayuda con arranque y lectura aleatoria.');
     if (drive === 'sata-bm' && slot === 'M') notes.push('La forma B+M puede encajar en una ranura M, pero confirma en el manual que admita el protocolo SATA; forma física no garantiza protocolo.');
     const status = issues.length ? 'build-fail' : notes.length ? 'build-warn' : 'build-pass';
+    if (playFeedback) playSound(issues.length ? 'criticalStop' : notes.length ? 'exclamation' : 'asterisk');
     result.innerHTML = `<span class="build-status ${status}">${issues.length ? '⛔ INCOMPATIBLE' : notes.length ? '⚠ REVISAR PERFIL' : '✓ CONFIGURACIÓN COHERENTE'}</span><ul>${[...issues, ...notes].map((item) => `<li>${item}</li>`).join('') || '<li>Factor de forma, tipo de memoria y almacenamiento son coherentes para el perfil seleccionado. Consulta los manuales de placa y gabinete para confirmar detalles.</li>'}</ul><p class="muted">RAM ${ram} ${capacity} GB · ${channel === 'dual' ? 'dual channel' : 'single channel'} · placa ${board}/${boardRam} · perfil ${profileLabel(profile)}.</p>`;
 }
 
@@ -733,6 +785,7 @@ function calculateBandwidth() {
     const width = Number(appContent.querySelector('#busWidth').value);
     const result = appContent.querySelector('#bandwidthResult');
     if (frequency <= 0 || width <= 0) {
+        playSound('exclamation');
         result.innerHTML = '<strong>Introduce valores mayores que cero.</strong>';
         return;
     }
@@ -798,6 +851,7 @@ function calculateMemory() {
         const cas = Number(appContent.querySelector('#ramCas').value);
         const output = appContent.querySelector('#memoryResult');
         if (rate <= 0 || cas <= 0) {
+            playSound('exclamation');
             output.innerHTML = '<strong>MT/s y CL deben ser mayores que cero.</strong>';
             return;
         }
@@ -818,6 +872,7 @@ function calculateAddresses() {
     const offset = Number.parseInt(offsetText, 16);
     const output = appContent.querySelector('#addressResult');
     if ([base, index, segment, offset].some((value) => !Number.isFinite(value) || value < 0)) {
+        playSound('programError');
         output.innerHTML = '<strong>Revisa las direcciones: usa enteros positivos y hexadecimal válido para segmento/desplazamiento.</strong>';
         return;
     }
@@ -898,6 +953,7 @@ function auditBackup() {
     const checks = [...appContent.querySelectorAll('[data-backup]')];
     const missing = checks.filter((check) => !check.checked).map((check) => check.parentElement.textContent.trim());
     const output = appContent.querySelector('#backupResult');
+    playSound(missing.length ? 'exclamation' : 'asterisk');
     output.innerHTML = missing.length
         ? `<span class="build-status build-warn">${checks.length - missing.length}/5 CAPAS CUBIERTAS</span><p>Tu siguiente mejora:</p><ul>${missing.map((item) => `<li>${item}</li>`).join('')}</ul><p>Ensaya una restauración: una copia sin probar es una esperanza, no un respaldo verificado.</p>`
         : '<span class="build-status build-pass">✓ REGLA COMPLETA</span><p>¡Buen trabajo! Mantén copias con permisos separados y prueba restauraciones periódicamente.</p>';
@@ -908,6 +964,7 @@ function diagnoseCase() {
     const answer = Number(appContent.querySelector('#diagnosisAnswer').value);
     const current = diagnosisCases[id];
     const correct = answer === current.correct;
+    playSound(correct ? 'asterisk' : 'criticalStop');
     appContent.querySelector('#diagnosisResult').innerHTML = `<span class="build-status ${correct ? 'build-pass' : 'build-fail'}">${correct ? '✓ DIAGNÓSTICO ACERTADO' : '✕ NO ES LA CAUSA RAÍZ'}</span><p>${current.explanation}</p>`;
 }
 
