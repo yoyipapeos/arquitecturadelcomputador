@@ -125,14 +125,9 @@ function playSound(name) {
     const file = soundFiles[name];
     if (!file) throw new Error(`Sonido no configurado: ${name}`);
 
-    if (window.location.hostname.endsWith('.github.io')) {
-        playFallbackSound(name);
-        return;
-    }
-
     let player = soundPlayers.get(name);
     if (!player) {
-        player = new Audio(`assets/${encodeURI(file)}`);
+        player = new Audio(new URL(`assets/${encodeURI(file)}`, document.baseURI).href);
         player.preload = 'auto';
         player.volume = 0.35;
         soundPlayers.set(name, player);
