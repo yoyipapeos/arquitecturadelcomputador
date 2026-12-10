@@ -3,97 +3,120 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mi Sitio Web</title>
+    <meta name="theme-color" content="#050608">
+    <title>Retro OS</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-    <!-- Encabezado -->
-    <header class="header">
-        <div class="container">
-            <div class="logo">
-                <h1>Mi Sitio</h1>
-            </div>
-            <nav class="nav">
-                <ul>
-                    <li><a href="#inicio">Inicio</a></li>
-                    <li><a href="#acerca">Acerca de</a></li>
-                    <li><a href="#servicios">Servicios</a></li>
-                    <li><a href="#contacto">Contacto</a></li>
-                </ul>
-            </nav>
-        </div>
-    </header>
-
-    <!-- Sección Principal -->
-    <main class="main">
-        <!-- Sección Hero -->
-        <section id="inicio" class="hero">
-            <div class="container">
-                <h2>Bienvenido</h2>
-                <p>Esta es una plantilla simple y ordenada para tu proyecto web.</p>
-                <button class="btn" id="btnAction">Empezar</button>
-            </div>
+    <main>
+        <section class="power-screen" id="powerScreen" aria-label="Pantalla de encendido">
+            <button class="power-button" id="powerButton" type="button" aria-label="Encender el sistema">
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                    <path d="M24 5v19"></path>
+                    <path d="M14.4 11.6a17 17 0 1 0 19.2 0"></path>
+                </svg>
+            </button>
         </section>
 
-        <!-- Sección Acerca de -->
-        <section id="acerca" class="acerca">
-            <div class="container">
-                <h2>Acerca de Nosotros</h2>
-                <p>Aquí va la descripción sobre tu proyecto, empresa o idea. Puedes editar este contenido fácilmente.</p>
-            </div>
-        </section>
-
-        <!-- Sección Servicios -->
-        <section id="servicios" class="servicios">
-            <div class="container">
-                <h2>Servicios</h2>
-                <div class="servicios-grid">
-                    <div class="servicio-card">
-                        <h3>Servicio 1</h3>
-                        <p>Descripción del primer servicio.</p>
-                    </div>
-                    <div class="servicio-card">
-                        <h3>Servicio 2</h3>
-                        <p>Descripción del segundo servicio.</p>
-                    </div>
-                    <div class="servicio-card">
-                        <h3>Servicio 3</h3>
-                        <p>Descripción del tercer servicio.</p>
-                    </div>
+        <section class="boot-screen" id="bootScreen" aria-live="polite" hidden>
+            <div class="boot-content">
+                <div class="boot-brand"><span class="boot-mark">R</span> RetroOS</div>
+                <p id="bootMessage">Iniciando sistema...</p>
+                <div class="boot-progress" role="progressbar" aria-label="Progreso de inicio">
+                    <span id="bootProgress"></span>
                 </div>
+                <span class="boot-caption">Preparando tu escritorio</span>
             </div>
         </section>
 
-        <!-- Sección Contacto -->
-        <section id="contacto" class="contacto">
-            <div class="container">
-                <h2>Contacto</h2>
-                <form class="form" id="formulario">
-                    <div class="form-group">
-                        <label for="nombre">Nombre:</label>
-                        <input type="text" id="nombre" name="nombre" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="email">Email:</label>
-                        <input type="email" id="email" name="email" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="mensaje">Mensaje:</label>
-                        <textarea id="mensaje" name="mensaje" rows="5" required></textarea>
-                    </div>
-                    <button type="submit" class="btn">Enviar</button>
-                </form>
+        <section class="desktop" id="desktop" aria-label="Escritorio RetroOS" hidden>
+            <div class="desktop-icons" aria-label="Iconos del escritorio">
+                <button class="desktop-icon" type="button" data-window="computerWindow">
+                    <span class="icon-art computer-art" aria-hidden="true">🖥️</span>
+                    <span>Mi PC</span>
+                </button>
+                <button class="desktop-icon" type="button" data-window="documentsWindow">
+                    <span class="icon-art" aria-hidden="true">📁</span>
+                    <span>Documentos</span>
+                </button>
+                <button class="desktop-icon" type="button" data-window="aboutWindow">
+                    <span class="icon-art" aria-hidden="true">📝</span>
+                    <span>Acerca de</span>
+                </button>
             </div>
+
+            <section class="retro-window welcome-window" id="welcomeWindow" aria-labelledby="welcomeTitle">
+                <header class="window-titlebar">
+                    <span id="welcomeTitle"><span aria-hidden="true">🖥️</span> Bienvenido a RetroOS</span>
+                    <button class="window-close" type="button" aria-label="Cerrar ventana" data-close="welcomeWindow">×</button>
+                </header>
+                <div class="window-content">
+                    <div class="welcome-heading">
+                        <span class="welcome-logo" aria-hidden="true">R</span>
+                        <div>
+                            <h1>¡Sistema listo!</h1>
+                            <p>Un pequeño viaje a otra época.</p>
+                        </div>
+                    </div>
+                    <hr>
+                    <p>Haz doble clic en un icono para explorar el escritorio.</p>
+                    <button class="retro-button" type="button" data-close="welcomeWindow">Aceptar</button>
+                </div>
+            </section>
+
+            <section class="retro-window app-window" id="computerWindow" aria-labelledby="computerTitle" hidden>
+                <header class="window-titlebar">
+                    <span id="computerTitle">🖥️ Mi PC</span>
+                    <button class="window-close" type="button" aria-label="Cerrar ventana" data-close="computerWindow">×</button>
+                </header>
+                <div class="window-content">
+                    <h2>Mi PC</h2>
+                    <div class="file-row"><span aria-hidden="true">💾</span> Disco local (C:)</div>
+                    <div class="file-row"><span aria-hidden="true">💿</span> Unidad de CD-ROM</div>
+                </div>
+            </section>
+
+            <section class="retro-window app-window" id="documentsWindow" aria-labelledby="documentsTitle" hidden>
+                <header class="window-titlebar">
+                    <span id="documentsTitle">📁 Documentos</span>
+                    <button class="window-close" type="button" aria-label="Cerrar ventana" data-close="documentsWindow">×</button>
+                </header>
+                <div class="window-content">
+                    <h2>Documentos</h2>
+                    <p>Esta carpeta está vacía.</p>
+                </div>
+            </section>
+
+            <section class="retro-window app-window" id="aboutWindow" aria-labelledby="aboutTitle" hidden>
+                <header class="window-titlebar">
+                    <span id="aboutTitle">📝 Acerca de RetroOS</span>
+                    <button class="window-close" type="button" aria-label="Cerrar ventana" data-close="aboutWindow">×</button>
+                </header>
+                <div class="window-content">
+                    <h2>RetroOS</h2>
+                    <p>Una interfaz web inspirada en los escritorios clásicos de los años 90.</p>
+                    <p>Hecha con HTML, CSS y JavaScript.</p>
+                </div>
+            </section>
+
+            <div class="start-menu" id="startMenu" hidden>
+                <div class="start-menu-brand"><span>RetroOS</span><small>Escritorio clásico</small></div>
+                <button type="button" data-window="computerWindow"><span>🖥️</span> Mi PC</button>
+                <button type="button" data-window="documentsWindow"><span>📁</span> Documentos</button>
+                <button type="button" data-window="aboutWindow"><span>📝</span> Acerca de</button>
+                <div class="start-menu-divider"></div>
+                <button type="button" id="shutDownButton"><span>⏻</span> Apagar...</button>
+            </div>
+
+            <footer class="taskbar">
+                <button class="start-button" id="startButton" type="button" aria-expanded="false">
+                    <span class="start-logo" aria-hidden="true">R</span> Inicio
+                </button>
+                <div class="taskbar-divider"></div>
+                <div class="taskbar-tray"><span class="tray-indicator" aria-hidden="true">◉</span><time id="clock"></time></div>
+            </footer>
         </section>
     </main>
-
-    <!-- Pie de página -->
-    <footer class="footer">
-        <div class="container">
-            <p>&copy; 2024 Mi Sitio Web. Todos los derechos reservados.</p>
-        </div>
-    </footer>
-
     <script src="js/script.js"></script>
 </body>
 </html>
