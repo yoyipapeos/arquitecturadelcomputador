@@ -8,6 +8,9 @@ const startMenu = document.getElementById('startMenu');
 const appWindowTemplate = document.getElementById('appWindowTemplate');
 const taskbarWindows = document.getElementById('taskbarWindows');
 const clock = document.getElementById('clock');
+const binaryWallpaper = document.getElementById('binaryWallpaper');
+const virusTransition = document.getElementById('virusTransition');
+const virusTransitionLog = document.getElementById('virusTransitionLog');
 
 const soundFiles = {
     startup: 'startup.mp3',
@@ -39,6 +42,8 @@ const fallbackTones = {
 };
 const soundPlayers = new Map();
 const reportedSoundErrors = new Set();
+const virusMusic = document.getElementById('virusMusic');
+virusMusic.volume = 0.5;
 let soundContext = null;
 
 const appNames = {
@@ -47,7 +52,10 @@ const appNames = {
     hardware: '🧩 3 · Arma tu PC',
     cpu: '⚙️ 4 · CPU en acción',
     storage: '🛡️ 5 · Rescate de datos',
-    systems: '💻 6 · Dentro del SO'
+    systems: '💻 6 · Dentro del SO',
+    mines: '💣 7 · Buscaminas',
+    pacman: '🐍 8 · Snake',
+    virus: '☣️ 9 · NO ABRIR.exe'
 };
 
 const taskbarLabels = {
@@ -56,7 +64,10 @@ const taskbarLabels = {
     hardware: 'Hardware',
     cpu: 'CPU',
     storage: 'Respaldo',
-    systems: 'SO'
+    systems: 'SO',
+    mines: 'Minas',
+    pacman: 'Snake',
+    virus: 'NO ABRIR.exe'
 };
 
 const appIcons = {
@@ -65,9 +76,30 @@ const appIcons = {
     hardware: '🧩',
     cpu: '⚙️',
     storage: '🛡️',
-    systems: '💻'
+    systems: '💻',
+    mines: '💣',
+    pacman: '🐍',
+    virus: '☣️'
 };
 
+const mineGames = new Map();
+const pacmanGames = new Map();
+const virusQuestions = [
+    { pillar: 'Pilar 1 · Arquitecturas', question: '¿Qué arquitectura comparte el bus para instrucciones y datos?', answers: ['Harvard', 'Von Neumann', 'Pipeline'], correct: 1, explanation: '¡Von Neumann comparte la ruta!' },
+    { pillar: 'Pilar 2 · Sistemas numéricos', question: '¿Cuántos bits hay en un byte?', answers: ['4', '8', '16'], correct: 1, explanation: '¡Ocho bits: byte superado!' },
+    { pillar: 'Pilar 3 · Hardware', question: '¿Qué componente conecta CPU, memoria y periféricos?', answers: ['Placa madre', 'Disipador', 'Carcasa'], correct: 0, explanation: '¡La placa madre conecta el equipo!' },
+    { pillar: 'Pilar 4 · CPU', question: '¿Qué unidad realiza operaciones aritméticas y lógicas?', answers: ['ALU', 'MAR', 'SSD'], correct: 0, explanation: '¡La ALU hace los cálculos!' },
+    { pillar: 'Pilar 5 · Respaldo', question: 'En la regla 3-2-1, ¿qué indica el “1” final de esa secuencia?', answers: ['Una copia fuera del sitio', 'Un solo archivo', 'Un disco sin formato'], correct: 0, explanation: '¡Una copia fuera del sitio, a salvo!' },
+    { pillar: 'Pilar 6 · Sistemas operativos', question: '¿Qué es un proceso?', answers: ['Un programa en ejecución', 'Un archivo comprimido', 'Una pieza física de RAM'], correct: 0, explanation: '¡Un programa en plena acción!' },
+    { pillar: 'Pilar 2 · Sistemas numéricos', question: '¿Qué dígitos se usan en el sistema hexadecimal después del 9?', answers: ['A–F', 'G–L', '0–5'], correct: 0, explanation: '¡Hexadecimal llega hasta la F!' },
+    { pillar: 'Pilar 4 · Memoria', question: '¿Qué registro guarda la dirección de memoria que se va a consultar?', answers: ['MAR', 'IR', 'Acumulador'], correct: 0, explanation: '¡El MAR guarda direcciones!' },
+    { pillar: 'Pilar 1 · Arquitecturas', question: '¿Qué distingue principalmente a Harvard?', answers: ['Buses separados para instrucciones y datos', 'Un único bus para todo', 'No utiliza memoria'], correct: 0, explanation: '¡Harvard separa los buses!' },
+    { pillar: 'Pilar 3 · Hardware', question: '¿Qué suele usar un SSD M.2 NVMe para comunicarse?', answers: ['PCI Express', 'HDMI', 'Bluetooth'], correct: 0, explanation: '¡NVMe viaja por PCIe!' },
+    { pillar: 'Pilar 4 · Memoria', question: '¿Qué memoria suele estar más cerca de la CPU y ser más rápida?', answers: ['Caché', 'Disco duro', 'Memoria USB'], correct: 0, explanation: '¡La caché vive cerquita de la CPU!' },
+    { pillar: 'Pilar 5 · Respaldo', question: '¿Para qué sirve comparar checksums de un respaldo?', answers: ['Detectar cambios o corrupción', 'Aumentar su capacidad', 'Acelerar el procesador'], correct: 0, explanation: '¡El checksum detecta cambios!' },
+    { pillar: 'Pilar 6 · Sistemas operativos', question: '¿Qué componente del sistema operativo gestiona recursos centrales?', answers: ['Kernel', 'Papelera', 'Explorador de archivos'], correct: 0, explanation: '¡El kernel organiza los recursos!' },
+    { pillar: 'Pilar 3 · Buses', question: 'Si el bus transporta más bits por ciclo, ¿qué puede aumentar?', answers: ['El ancho de banda potencial', 'La capacidad del SSD', 'La frecuencia del monitor'], correct: 0, explanation: '¡Más bits, más datos por viaje!' }
+];
 const generations = [
     { year: '1940–1956', name: 'Primera generación', tech: 'Válvulas de vacío', memory: 'Tambores magnéticos y tarjetas perforadas', software: 'Lenguaje máquina; equipos enormes y especializados', emoji: '💡' },
     { year: '1956–1963', name: 'Segunda generación', tech: 'Transistores', memory: 'Núcleos magnéticos', software: 'Ensamblador y primeros lenguajes de alto nivel', emoji: '📻' },
@@ -119,6 +151,11 @@ let appContent = null;
 let dragState = null;
 let resizeState = null;
 let clockTimer;
+let binaryWallpaperTimer;
+let virusTransitionTimers = [];
+let virusQuestionTimer;
+let virusState;
+const virusInertStates = new Map();
 const restoredBounds = new WeakMap();
 
 function playSound(name) {
@@ -143,6 +180,28 @@ function playSound(name) {
         }
         playFallbackSound(name);
     });
+}
+
+function startBinaryWallpaper() {
+    window.clearInterval(binaryWallpaperTimer);
+    const renderBits = () => {
+        const columns = Math.ceil(window.innerWidth / 18);
+        const rows = Math.ceil(window.innerHeight / 14) + 2;
+        binaryWallpaper.replaceChildren(...Array.from({ length: columns }, () => {
+            const column = document.createElement('span');
+            column.textContent = Array.from({ length: rows }, () => Math.random() < 0.5 ? '0' : '1').join('\n');
+            return column;
+        }));
+    };
+    desktop.classList.add('is-virus-running');
+    renderBits();
+    binaryWallpaperTimer = window.setInterval(renderBits, 550);
+}
+
+function stopBinaryWallpaper() {
+    window.clearInterval(binaryWallpaperTimer);
+    binaryWallpaper.replaceChildren();
+    desktop.classList.remove('is-virus-running');
 }
 
 function playFallbackSound(name) {
@@ -217,12 +276,18 @@ function closeStartMenu() {
 
 function openApp(appId) {
     if (!Object.prototype.hasOwnProperty.call(appNames, appId)) return;
+    if ((desktop.classList.contains('is-virus-running') || desktop.classList.contains('is-virus-transitioning')) && appId !== 'virus') return;
     playSound('menuCommand');
     let appWindow = desktop.querySelector(`.app-window[data-app-window="${appId}"]`);
     if (!appWindow) {
         appWindow = appWindowTemplate.content.firstElementChild.cloneNode(true);
         appWindow.id = `appWindow-${appId}`;
         appWindow.dataset.appWindow = appId;
+        if (appId === 'virus') {
+            appWindow.setAttribute('role', 'dialog');
+            appWindow.setAttribute('aria-modal', 'true');
+            appWindow.tabIndex = -1;
+        }
         const title = appWindow.querySelector('.window-title');
         title.id = `appTitle-${appId}`;
         title.textContent = appNames[appId];
@@ -247,11 +312,20 @@ function openApp(appId) {
 
 function initializeApp(appId) {
     if (appId === 'evolution') renderGeneration();
-    if (appId === 'cpu') renderCpuStep();
-    if (appId === 'hardware') validateHardware();
+    if (appId === 'cpu') {
+        renderCpuStep();
+        calculateMemory();
+    }
+    if (appId === 'hardware') {
+        validateHardware();
+        calculateBandwidth();
+    }
     if (appId === 'numbers') renderBoolean();
     if (appId === 'storage') initStorageApp();
     if (appId === 'systems') updateOsRecommendation();
+    if (appId === 'mines') initMinesGame();
+    if (appId === 'pacman') initPacmanGame();
+    if (appId === 'virus') startVirusSimulation();
 }
 
 function bindAppWindow(appWindow, appId) {
@@ -269,6 +343,19 @@ function bindAppWindow(appWindow, appId) {
         activateWindow(appWindow);
         appContent = content;
         handleAppChange(event);
+    });
+    content.addEventListener('input', (event) => {
+        activateWindow(appWindow);
+        appContent = content;
+        handleAppInput(event);
+    });
+    content.addEventListener('contextmenu', (event) => {
+        const cell = event.target.closest('[data-action="mine-cell"]');
+        if (!cell) return;
+        event.preventDefault();
+        activateWindow(appWindow);
+        appContent = content;
+        toggleMineFlag(Number(cell.dataset.index));
     });
 }
 
@@ -302,6 +389,7 @@ function addTaskbarButton(appId) {
 
 function activateWindow(appWindow) {
     if (!appWindow || appWindow.hidden) return;
+    if (activeWindow && activeWindow !== appWindow) stopSnakeGame(activeWindow.dataset.appWindow);
     activeWindow = appWindow;
     appContent = appWindow.querySelector('.app-content');
     const backgroundWindows = [...desktop.querySelectorAll('.app-window:not([hidden])')]
@@ -322,6 +410,7 @@ function minimizeWindow(appWindow) {
     if (!appWindow || appWindow.hidden) return;
     playSound('minimize');
     appWindow.hidden = true;
+    stopSnakeGame(appWindow.dataset.appWindow);
     const taskbarButton = taskbarWindows.querySelector(`[data-task-window="${appWindow.dataset.appWindow}"]`);
     if (taskbarButton) {
         taskbarButton.classList.remove('is-active');
@@ -381,6 +470,16 @@ function toggleMaximize(appWindow) {
 function closeApp(appWindow) {
     if (!appWindow) return;
     const appId = appWindow.dataset.appWindow;
+    if (appId === 'virus') {
+        stopVirusTransition();
+        stopVirusQuestionTimer();
+        stopVirusMusic();
+        setVirusInteractionLock(false);
+        stopBinaryWallpaper();
+        desktop.classList.remove('is-virus-running', 'is-virus-transitioning', 'is-virus-entering', 'is-virus-corrupted', 'is-virus-critical');
+        desktop.querySelectorAll('.desktop-icon.is-virus-damaged').forEach((icon) => icon.classList.remove('is-virus-damaged'));
+    }
+    stopSnakeGame(appId);
     const taskbarButton = taskbarWindows.querySelector(`[data-task-window="${appId}"]`);
     if (taskbarButton) taskbarButton.remove();
     appWindow.remove();
@@ -393,6 +492,7 @@ function closeApp(appWindow) {
 }
 
 taskbarWindows.addEventListener('click', (event) => {
+    if (desktop.classList.contains('is-virus-running')) return;
     const button = event.target.closest('[data-task-window]');
     if (!button) return;
     const appWindow = desktop.querySelector(`.app-window[data-app-window="${button.dataset.taskWindow}"]`);
@@ -536,6 +636,7 @@ document.querySelectorAll('[data-close]').forEach((button) => {
 });
 
 startButton.addEventListener('click', () => {
+    if (desktop.classList.contains('is-virus-running') || desktop.classList.contains('is-virus-transitioning')) return;
     const opening = startMenu.hidden;
     startMenu.hidden = !startMenu.hidden;
     startButton.setAttribute('aria-expanded', String(!startMenu.hidden));
@@ -547,6 +648,23 @@ document.addEventListener('click', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
+    if (desktop.classList.contains('is-virus-running') || desktop.classList.contains('is-virus-transitioning')) {
+        if (event.shiftKey && event.key.toLowerCase() === 'x') {
+            event.preventDefault();
+            closeApp(desktop.querySelector('.app-window[data-app-window="virus"]'));
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+        }
+        return;
+    }
+
+    if (activeWindow && activeWindow.dataset.appWindow === 'pacman') {
+        const direction = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' }[event.key];
+        if (direction && !event.target.matches('input, textarea, select')) {
+            event.preventDefault();
+            moveSnake(direction);
+        }
+    }
     if (event.key === 'Escape') {
         closeStartMenu();
         closeApp(activeWindow);
@@ -556,6 +674,8 @@ document.addEventListener('keydown', (event) => {
 document.getElementById('shutDownButton').addEventListener('click', () => {
     playSound('exitWindows');
     closeStartMenu();
+    stopVirusQuestionTimer();
+    setVirusInteractionLock(false);
     desktop.querySelectorAll('.app-window').forEach((appWindow) => appWindow.remove());
     taskbarWindows.replaceChildren();
     activeWindow = null;
@@ -566,6 +686,8 @@ document.getElementById('shutDownButton').addEventListener('click', () => {
     powerButton.disabled = false;
     isStarting = false;
     window.clearInterval(clockTimer);
+    stopBinaryWallpaper();
+    desktop.classList.remove('is-virus-corrupted', 'is-virus-critical');
 });
 
 function handleAppClick(event) {
@@ -630,6 +752,36 @@ function handleAppClick(event) {
         case 'os-advice':
             updateOsRecommendation();
             break;
+        case 'mines-new':
+            createMinesGame();
+            break;
+        case 'mine-cell':
+            revealMine(Number(button.dataset.index));
+            break;
+        case 'mine-flag':
+            toggleMineFlagMode();
+            break;
+        case 'mine-context':
+            toggleMineFlag(Number(button.dataset.index));
+            break;
+        case 'snake-move':
+            moveSnake(button.dataset.direction);
+            break;
+        case 'snake-new':
+            createSnakeGame();
+            break;
+        case 'virus-restart':
+            startVirusSimulation();
+            break;
+        case 'virus-continue':
+            beginVirusTrivia();
+            break;
+        case 'virus-answer':
+            answerVirusQuestion(Number(button.dataset.answer));
+            break;
+        case 'virus-next':
+            nextVirusQuestion();
+            break;
     }
 }
 
@@ -639,6 +791,45 @@ function handleAppChange(event) {
     if (event.target.matches('[data-boolean]')) renderBoolean();
 }
 
+function handleAppInput(event) {
+    const target = event.target;
+    if (target.matches('[data-generation-slider]')) {
+        generationIndex = Number(target.value);
+        renderGeneration();
+    }
+    if (target.matches('[data-number-slider]')) {
+        appContent.querySelector('#numberBase').value = '10';
+        appContent.querySelector('#numberInput').value = target.value;
+        convertNumber();
+    }
+    if (target.matches('[data-storage-slider]')) {
+        const paired = appContent.querySelector(target.dataset.storageSlider === 'size' ? '#fileMegabytes' : '#networkMbps');
+        paired.value = target.value;
+        calculateStorage();
+    }
+    if (target.matches('[data-bandwidth-slider]')) {
+        appContent.querySelector(target.dataset.bandwidthSlider === 'frequency' ? '#busFrequency' : '#busWidth').value = target.value;
+        calculateBandwidth();
+    }
+    if (target.matches('[data-memory-slider]')) {
+        appContent.querySelector('#ramRate').value = target.value;
+        calculateMemory();
+    }
+    if (target.matches('[data-retention-slider]')) {
+        appContent.querySelector('#retentionMonths').value = target.value;
+        renderRetention(appContent);
+    }
+    if (target.matches('[data-quantum-slider]')) {
+        const value = Number(target.value);
+        appContent.querySelector('#quantumValue').textContent = `${value} ms`;
+        appContent.querySelector('#quantumGraph').style.setProperty('--chart-value', `${value / 20 * 100}%`);
+        const model = appContent.querySelector('#processModel');
+        if (model.classList.contains('is-running')) {
+            appContent.querySelector('#processResult').innerHTML = `<strong>Quantum ${value} ms: Editor recibe CPU.</strong><p>Al terminar su turno, el planificador puede ceder CPU a otro proceso. El quantum cambia el tiempo asignado, no los permisos ni la memoria virtual.</p>`;
+        }
+    }
+}
+
 function renderApp(appId) {
     const pages = {
         evolution: renderEvolutionApp,
@@ -646,9 +837,421 @@ function renderApp(appId) {
         hardware: renderHardwareApp,
         cpu: renderCpuApp,
         storage: renderStorageApp,
-        systems: renderSystemsApp
+        systems: renderSystemsApp,
+        mines: renderMinesApp,
+        pacman: renderPacmanApp,
+        virus: renderVirusApp
     };
     return pages[appId]();
+}
+
+function renderMinesApp() {
+    return `${appIntro('ARCADE CLÁSICO', 'Buscaminas', 'Descubre las casillas seguras y evita las minas. Los números cuentan las minas vecinas.') }
+        <section class="lab-panel game-panel"><div class="game-toolbar"><span id="minesStatus" aria-live="polite"></span><button class="retro-button" type="button" data-action="mines-new">Nueva partida</button></div><button class="retro-button" type="button" data-action="mine-flag" aria-pressed="false" id="mineFlagButton">🚩 Modo bandera: apagado</button><p class="muted">Clic derecho para poner/quitar bandera, o activa el modo bandera para tocar en móvil.</p><div class="mines-grid" id="minesGrid" aria-label="Tablero de buscaminas"></div></section>`;
+}
+
+function currentGameId() {
+    return appContent.closest('.app-window').dataset.appWindow;
+}
+
+function initMinesGame() {
+    createMinesGame();
+}
+
+function createMinesGame() {
+    const state = { mines: new Set(), revealed: new Set(), flags: new Set(), over: false, firstMove: true, flagMode: false, size: 9, total: 10 };
+    while (state.mines.size < state.total) state.mines.add(Math.floor(Math.random() * state.size * state.size));
+    mineGames.set(currentGameId(), state);
+    renderMinesBoard();
+}
+
+function renderMinesBoard() {
+    const state = mineGames.get(currentGameId());
+    const grid = appContent.querySelector('#minesGrid');
+    if (!grid) return;
+    grid.innerHTML = Array.from({ length: state.size * state.size }, (_, index) => {
+        const shown = state.revealed.has(index);
+        const mine = state.mines.has(index);
+        const flagged = state.flags.has(index);
+        let neighbors = 0;
+        const row = Math.floor(index / state.size), col = index % state.size;
+        for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) {
+            const r = row + y, c = col + x;
+            if (r >= 0 && r < state.size && c >= 0 && c < state.size && state.mines.has(r * state.size + c)) neighbors++;
+        }
+        const content = shown ? (mine ? '💣' : (neighbors || '')) : (flagged ? '🚩' : '');
+        return `<button type="button" class="mine-cell${shown ? ' is-revealed' : ''}${mine && state.over ? ' is-mine' : ''}${flagged ? ' is-flagged' : ''}" data-action="mine-cell" data-index="${index}" aria-label="${shown ? (mine ? 'Mina' : `Casilla revelada ${neighbors ? `, ${neighbors} minas vecinas` : 'vacía'}`) : (flagged ? 'Bandera, casilla oculta' : 'Casilla oculta')}" ${state.over || shown ? 'disabled' : ''}>${content}</button>`;
+    }).join('');
+    const safeRevealed = state.revealed.size - [...state.revealed].filter((i) => state.mines.has(i)).length;
+    const status = state.over ? (state.won ? '¡Ganaste! Tablero despejado.' : '¡Boom! Encontraste una mina.') : `Minas: ${state.total - state.flags.size} · Casillas seguras: ${safeRevealed} / ${state.size * state.size - state.total}`;
+    appContent.querySelector('#minesStatus').textContent = status;
+    const flagButton = appContent.querySelector('#mineFlagButton');
+    flagButton.setAttribute('aria-pressed', String(state.flagMode));
+    flagButton.textContent = `🚩 Modo bandera: ${state.flagMode ? 'encendido' : 'apagado'}`;
+}
+
+function revealMine(index) {
+    const state = mineGames.get(currentGameId());
+    if (!state || state.over || state.flags.has(index)) return;
+    if (state.flagMode) {
+        toggleMineFlag(index);
+        return;
+    }
+    if (state.firstMove && state.mines.has(index)) {
+        state.mines.delete(index);
+        let replacement;
+        do { replacement = Math.floor(Math.random() * state.size * state.size); }
+        while (replacement === index || state.mines.has(replacement));
+        state.mines.add(replacement);
+    }
+    state.firstMove = false;
+    state.revealed.add(index);
+    if (state.mines.has(index)) {
+        state.over = true;
+        state.mines.forEach((mine) => state.revealed.add(mine));
+    } else {
+        revealEmptyNeighbors(state, index);
+    }
+    if (!state.over && state.revealed.size === state.size * state.size - state.total) {
+        state.over = true;
+        state.won = true;
+    }
+    renderMinesBoard();
+}
+
+function revealEmptyNeighbors(state, start) {
+    const pending = [start];
+    while (pending.length) {
+        const index = pending.pop();
+        const row = Math.floor(index / state.size), col = index % state.size;
+        let neighbors = 0;
+        for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) {
+            const r = row + y, c = col + x;
+            if (r >= 0 && r < state.size && c >= 0 && c < state.size && state.mines.has(r * state.size + c)) neighbors++;
+        }
+        if (neighbors) continue;
+        for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) {
+            const r = row + y, c = col + x, neighbor = r * state.size + c;
+            if (r < 0 || r >= state.size || c < 0 || c >= state.size || state.mines.has(neighbor) || state.revealed.has(neighbor) || state.flags.has(neighbor)) continue;
+            state.revealed.add(neighbor);
+            pending.push(neighbor);
+        }
+    }
+}
+
+function toggleMineFlagMode() {
+    const state = mineGames.get(currentGameId());
+    if (!state || state.over) return;
+    state.flagMode = !state.flagMode;
+    renderMinesBoard();
+}
+
+function toggleMineFlag(index) {
+    const state = mineGames.get(currentGameId());
+    if (!state || state.over || state.revealed.has(index)) return;
+    if (state.flags.has(index)) state.flags.delete(index);
+    else if (state.flags.size < state.total) state.flags.add(index);
+    renderMinesBoard();
+}
+
+const snakeDirections = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] };
+function renderPacmanApp() {
+    return `${appIntro('ARCADE CLÁSICO', 'Snake', 'Usa las flechas o WASD para moverte. Come las manzanas, atraviesa los laterales y evita chocar contigo o con los bordes superior e inferior.') }
+        <section class="lab-panel game-panel"><div class="game-toolbar"><span id="snakeStatus" aria-live="polite">Pulsa una dirección para empezar</span><button class="retro-button" type="button" data-action="snake-new">Reiniciar</button></div><div id="snakeBoard" class="snake-board" aria-label="Tablero Snake"></div><div class="snake-controls"><button type="button" data-action="snake-move" data-direction="up" aria-label="Arriba">↑</button><button type="button" data-action="snake-move" data-direction="left" aria-label="Izquierda">←</button><button type="button" data-action="snake-move" data-direction="down" aria-label="Abajo">↓</button><button type="button" data-action="snake-move" data-direction="right" aria-label="Derecha">→</button></div></section>`;
+}
+function initPacmanGame() { createSnakeGame(); }
+function createSnakeGame() {
+    stopSnakeGame(currentGameId());
+    pacmanGames.set(currentGameId(), { size: 12, snake: [65, 64, 63], direction: 'right', nextDirection: 'right', food: 70, score: 0, over: false, timer: null });
+    renderSnakeBoard();
+}
+function renderSnakeBoard() {
+    const state = pacmanGames.get(currentGameId()), board = appContent.querySelector('#snakeBoard');
+    if (!board) return;
+    board.innerHTML = Array.from({ length: state.size * state.size }, (_, index) => {
+        const snakeIndex = state.snake.indexOf(index);
+        return `<span class="snake-cell${snakeIndex === 0 ? ' snake-head' : snakeIndex > 0 ? ' snake-body' : ''}${index === state.food ? ' snake-food' : ''}">${snakeIndex === 0 ? '●' : snakeIndex > 0 ? '' : index === state.food ? '🍎' : ''}</span>`;
+    }).join('');
+    appContent.querySelector('#snakeStatus').textContent = state.over ? `¡Fin del juego! Puntuación: ${state.score}` : `Puntuación: ${state.score}${state.timer ? '' : ' · Pulsa una dirección para empezar'}`;
+}
+function moveSnake(direction) {
+    const state = pacmanGames.get(currentGameId());
+    if (!state || state.over || !snakeDirections[direction]) return;
+    const reverse = { up: 'down', down: 'up', left: 'right', right: 'left' };
+    if (state.snake.length > 1 && reverse[state.direction] === direction) return;
+    state.nextDirection = direction;
+    if (!state.timer) {
+        state.timer = window.setInterval(() => tickSnake(currentGameId()), 180);
+        renderSnakeBoard();
+    }
+}
+function tickSnake(gameId) {
+    const state = pacmanGames.get(gameId);
+    if (!state || state.over) return;
+    state.direction = state.nextDirection;
+    const [dy, dx] = snakeDirections[state.direction], head = state.snake[0];
+    const row = Math.floor(head / state.size) + dy;
+    const col = (head % state.size + dx + state.size) % state.size;
+    const next = row * state.size + col;
+    const eating = next === state.food;
+    const collisionBody = eating ? state.snake : state.snake.slice(0, -1);
+    if (row < 0 || row >= state.size || collisionBody.includes(next)) {
+        state.over = true;
+        stopSnakeGame(gameId);
+    } else {
+        state.snake.unshift(next);
+        if (eating) {
+            state.score++;
+            const free = Array.from({ length: state.size * state.size }, (_, index) => index).filter((index) => !state.snake.includes(index));
+            if (!free.length) state.over = true;
+            else state.food = free[Math.floor(Math.random() * free.length)];
+        } else state.snake.pop();
+    }
+    const windowElement = desktop.querySelector(`.app-window[data-app-window="${gameId}"]`);
+    if (windowElement && !windowElement.hidden && activeWindow === windowElement) {
+        appContent = windowElement.querySelector('.app-content');
+        renderSnakeBoard();
+    }
+}
+function stopSnakeGame(gameId) {
+    const state = pacmanGames.get(gameId);
+    if (state && state.timer) {
+        window.clearInterval(state.timer);
+        state.timer = null;
+    }
+}
+function renderVirusApp() {
+    return `<section class="virus-screen" id="virusExperience" hidden><div class="virus-heading"><span>☣️</span><div><span class="eyebrow">CIH · CHERNOBYL.EXE</span><h2>Trivia de supervivencia</h2></div></div><section class="virus-intro" id="virusIntro"><span class="eyebrow">14 PREGUNTAS · ¡A TODA VELOCIDAD!</span><h3>¡Tu PC está en juego!</h3><p>Si fallas, pierdes el PC… ¡el virtual, tranqui!</p><button class="retro-button" type="button" data-action="virus-continue">Presiona para continuar</button></section><div id="virusTrivia" hidden><div class="virus-question-meta"><span id="virusQuestionNumber">PREGUNTA 1 / 14</span><strong id="virusTimer">20 s</strong></div><div id="virusChallenge"></div><p id="virusAudioStatus" class="virus-audio-status" role="status" hidden></p><small class="virus-shortcut">SHIFT + X · SALIR DEL RETO</small></div></section>`;
+}
+function startVirusSimulation() {
+    stopVirusQuestionTimer();
+    const openingQuestions = [1, 5, 6, 2];
+    const remainingQuestions = virusQuestions.map((_, index) => index).filter((index) => !openingQuestions.includes(index));
+    for (let index = remainingQuestions.length - 1; index > 0; index--) {
+        const swapIndex = Math.floor(Math.random() * (index + 1));
+        [remainingQuestions[index], remainingQuestions[swapIndex]] = [remainingQuestions[swapIndex], remainingQuestions[index]];
+    }
+    const questionOrder = [...openingQuestions, ...remainingQuestions];
+    virusState = {
+        integrity: 100,
+        correct: 0,
+        question: null,
+        answered: false,
+        timedOut: false,
+        questionNumber: 0,
+        questionOrder
+    };
+    renderVirusDamage();
+    closeStartMenu();
+    if (desktop.classList.contains('is-virus-running')) {
+        desktop.classList.remove('is-virus-corrupted', 'is-virus-critical');
+        showVirusIntro();
+        return;
+    }
+
+    desktop.classList.add('is-virus-transitioning');
+    setVirusInteractionLock(true, desktop.querySelector('.app-window[data-app-window="virus"]'));
+    startVirusTransition();
+}
+
+function finishVirusTransition() {
+    virusTransition.hidden = true;
+    desktop.classList.remove('is-virus-entering', 'is-virus-transitioning');
+    const virusWindow = desktop.querySelector('.app-window[data-app-window="virus"]');
+    appContent = virusWindow.querySelector('.app-content');
+    appContent.querySelector('#virusExperience').hidden = false;
+    startBinaryWallpaper();
+    setVirusInteractionLock(true, virusWindow);
+    showVirusIntro();
+}
+
+function showVirusIntro() {
+    appContent.querySelector('#virusIntro').hidden = false;
+    appContent.querySelector('#virusTrivia').hidden = true;
+}
+
+function beginVirusTrivia() {
+    if (!virusState) return;
+    appContent.querySelector('#virusIntro').hidden = true;
+    appContent.querySelector('#virusTrivia').hidden = false;
+    virusMusic.currentTime = 0;
+    virusMusic.play().catch((error) => {
+        if (error.name === 'AbortError') return;
+        console.warn('No se pudo reproducir assets/ago2.mp3.', error);
+        const audioStatus = desktop.querySelector('#virusAudioStatus');
+        if (!audioStatus) return;
+        audioStatus.textContent = 'La música no cargó. Revisa assets/ago2.mp3.';
+        audioStatus.hidden = false;
+    });
+    nextVirusQuestion();
+}
+
+function stopVirusMusic() {
+    virusMusic.pause();
+    virusMusic.currentTime = 0;
+}
+
+function startVirusTransition() {
+    stopVirusTransition();
+    desktop.classList.add('is-virus-entering');
+    virusTransition.hidden = false;
+    virusTransitionLog.replaceChildren();
+    const output = [
+        ['CIH // RETROOS CONSOLE v2.4', 'system'],
+        ['> attach virtual terminal ................. OK', 'ok'],
+        ['> inspect demo memory map ................. OK', 'ok'],
+        ['[MEM] 640 KB conventional / 384 KB extended', 'info'],
+        ['> check instruction bus .................. READY', 'ok'],
+        ['> check data bus ......................... READY', 'ok'],
+        ['> check control signals .................. READY', 'ok'],
+        ['[CPU] fetch/decode pipeline ............... ONLINE', 'info'],
+        ['> verify virtual boot record ............. OK', 'ok'],
+        ['> enumerate desktop icon table ........... 09 entries', 'info'],
+        ['> inspect icon 01: evolution ............. FOUND', 'ok'],
+        ['> inspect icon 02: numbers ............... FOUND', 'ok'],
+        ['> inspect icon 03: hardware .............. FOUND', 'ok'],
+        ['> inspect icon 04: processor ............. FOUND', 'ok'],
+        ['[WARN] unexpected desktop state detected', 'warn'],
+        ['> reroute visual output .................. DONE', 'ok'],
+        ['> switch palette ........................ GREEN/BLACK', 'info'],
+        ['> initialize binary display .............. ACTIVE', 'ok'],
+        ['> preserve host files .................... NOT TOUCHED', 'ok'],
+        ['> launch trivia interface ................ READY', 'ok'],
+        ['CIH // virtual session initialized', 'system']
+    ];
+    output.forEach(([message, type], index) => {
+        virusTransitionTimers.push(window.setTimeout(() => {
+            if (!desktop.classList.contains('is-virus-entering')) return;
+            const line = document.createElement('div');
+            line.className = `virus-terminal-line is-${type}`;
+            line.textContent = message;
+            virusTransitionLog.appendChild(line);
+            virusTransitionLog.scrollTop = virusTransitionLog.scrollHeight;
+        }, index * 190));
+    });
+    virusTransitionTimers.push(window.setTimeout(() => {
+        virusTransitionTimers = [];
+        finishVirusTransition();
+    }, 5000));
+}
+
+function stopVirusTransition() {
+    virusTransitionTimers.forEach((timer) => window.clearTimeout(timer));
+    virusTransitionTimers = [];
+    desktop.classList.remove('is-virus-entering');
+    virusTransition.hidden = true;
+}
+
+function setVirusInteractionLock(locked, virusWindow = null) {
+    if (locked) {
+        [...desktop.children].forEach((element) => {
+            if (element === binaryWallpaper || element === virusTransition || element === virusWindow) return;
+            if (!virusInertStates.has(element)) virusInertStates.set(element, element.inert);
+            element.inert = true;
+        });
+        virusWindow?.focus({ preventScroll: true });
+        return;
+    }
+
+    virusInertStates.forEach((wasInert, element) => {
+        if (element.isConnected) element.inert = wasInert;
+    });
+    virusInertStates.clear();
+}
+
+function nextVirusQuestion() {
+    if (!virusState || virusState.integrity <= 0) return;
+    stopVirusQuestionTimer();
+    virusState.question = virusQuestions[virusState.questionOrder[virusState.questionNumber % virusState.questionOrder.length]];
+    virusState.questionNumber++;
+    virusState.questionDuration = Math.max(6, 20 - (14 * (virusState.questionNumber - 1)) / 13);
+    virusState.questionDeadline = Date.now() + virusState.questionDuration * 1000;
+    virusState.questionTimeRemaining = virusState.questionDuration;
+    virusState.answered = false;
+    virusState.timedOut = false;
+    renderVirusChallenge('¡Dale! El PC virtual cuenta contigo.');
+    virusQuestionTimer = window.setInterval(updateVirusQuestionTimer, 100);
+    updateVirusQuestionTimer();
+}
+
+function updateVirusQuestionTimer() {
+    if (!virusState || virusState.answered) return;
+    const remaining = Math.max(0, virusState.questionDeadline - Date.now());
+    virusState.questionTimeRemaining = remaining / 1000;
+    const timerDisplay = appContent.querySelector('#virusTimer');
+    timerDisplay.textContent = `${Math.ceil(remaining / 1000)} s`;
+    timerDisplay.classList.toggle('is-urgent', remaining <= 5000);
+    if (remaining > 0) return;
+
+    stopVirusQuestionTimer();
+    virusState.answered = true;
+    virusState.timedOut = true;
+    renderVirusChallenge('¡Tiempo! El PC virtual aguanta. ¡Sigue!', false);
+}
+
+function stopVirusQuestionTimer() {
+    window.clearInterval(virusQuestionTimer);
+    virusQuestionTimer = null;
+}
+
+function answerVirusQuestion(answerIndex) {
+    if (!virusState || virusState.answered || virusState.integrity <= 0) return;
+    if (Date.now() >= virusState.questionDeadline) {
+        updateVirusQuestionTimer();
+        return;
+    }
+    virusState.questionTimeRemaining = Math.max(0, (virusState.questionDeadline - Date.now()) / 1000);
+    stopVirusQuestionTimer();
+    virusState.answered = true;
+    const correct = answerIndex === virusState.question.correct;
+    const answerFeedback = correct
+        ? `¡Bien! ${virusState.question.explanation}`
+        : `¡Uy, era ${virusState.question.answers[virusState.question.correct]}! ${virusState.question.explanation}`;
+    if (correct) {
+        virusState.correct++;
+        virusState.integrity = Math.min(100, virusState.integrity + 8);
+        renderVirusDamage();
+        renderVirusChallenge(answerFeedback, true);
+        return;
+    }
+
+    virusState.integrity = Math.max(0, virusState.integrity - 25);
+    desktop.classList.add('is-virus-corrupted');
+    desktop.classList.toggle('is-virus-critical', virusState.integrity === 0);
+    renderVirusDamage();
+    renderVirusChallenge(answerFeedback, false);
+}
+
+function renderVirusDamage() {
+    const icons = [...desktop.querySelectorAll('.desktop-icons .desktop-icon')];
+    const damagedCount = Math.ceil((100 - virusState.integrity) / 100 * icons.length);
+    icons.forEach((icon, index) => icon.classList.toggle('is-virus-damaged', index < damagedCount));
+}
+
+function renderVirusChallenge(feedback, wasCorrect) {
+    const challenge = appContent.querySelector('#virusChallenge');
+    appContent.querySelector('#virusQuestionNumber').textContent = `PREGUNTA ${Math.min(virusState.questionNumber, 14)} / 14`;
+    const timerDisplay = appContent.querySelector('#virusTimer');
+    timerDisplay.textContent = `${Math.ceil(virusState.questionTimeRemaining ?? virusState.questionDuration ?? 20)} s`;
+    timerDisplay.classList.toggle('is-urgent', (virusState.questionTimeRemaining ?? virusState.questionDuration) <= 5);
+
+    if (virusState.timedOut) {
+        challenge.innerHTML = `<p class="virus-feedback">${feedback}</p><button class="retro-button" type="button" data-action="virus-next">Siguiente pregunta</button>`;
+        return;
+    }
+
+    if (virusState.integrity === 0) {
+        challenge.innerHTML = `<p class="virus-feedback">${feedback} ¡PC virtual congelado!</p><button class="retro-button" type="button" data-action="virus-restart">Reparar y reintentar</button>`;
+        return;
+    }
+
+    if (virusState.answered) {
+        challenge.innerHTML = `<p class="virus-feedback">${feedback}</p><button class="retro-button" type="button" data-action="virus-next">${wasCorrect ? 'Siguiente pregunta' : 'Intentar contenerlo'}</button>`;
+        return;
+    }
+
+    const question = virusState.question;
+    challenge.innerHTML = `<section class="virus-question"><span class="eyebrow">${question.pillar}</span><h3>${question.question}</h3><div class="virus-answers">${question.answers.map((answer, index) => `<button class="retro-button" type="button" data-action="virus-answer" data-answer="${index}">${answer}</button>`).join('')}</div></section><p class="virus-feedback" aria-live="polite">${feedback}</p>`;
 }
 
 function appIntro(kicker, title, description) {
@@ -660,6 +1263,8 @@ function renderEvolutionApp() {
         <section class="lab-panel">
             <div class="panel-heading"><div><span class="eyebrow">EXPLORADOR DE GENERACIONES</span><h3 id="generationTitle"></h3></div><span class="pixel-stamp" id="generationEmoji"></span></div>
             <div class="timeline" id="generationButtons">${generations.map((item, index) => `<button type="button" class="timeline-stop" data-action="generation" data-index="${index}"><span>${index === 4 ? 'HOY' : `0${index + 1}`}</span><small>${item.year}</small></button>`).join('')}</div>
+            <label class="slider-control">Recorrer generaciones <output id="generationValue">1 / 5</output><input type="range" min="0" max="4" step="1" value="0" data-generation-slider aria-label="Seleccionar generación"></label>
+            <div class="retro-chart" id="generationGraph" aria-label="Progreso por las cinco generaciones"><span class="chart-caption">Recorrido histórico · 5 generaciones</span><div class="chart-track"><i></i></div></div>
             <div class="generation-card" id="generationCard"></div>
         </section>
         <section class="lab-panel">
@@ -673,6 +1278,9 @@ function renderEvolutionApp() {
 function renderGeneration() {
     const item = generations[generationIndex];
     appContent.querySelectorAll('.timeline-stop').forEach((button, index) => button.classList.toggle('is-selected', index === generationIndex));
+    appContent.querySelector('[data-generation-slider]').value = generationIndex;
+    appContent.querySelector('#generationValue').textContent = `${generationIndex + 1} / ${generations.length}`;
+    appContent.querySelector('#generationGraph').style.setProperty('--chart-value', `${(generationIndex + 1) / generations.length * 100}%`);
     appContent.querySelector('#generationTitle').textContent = `${item.name} · ${item.year}`;
     appContent.querySelector('#generationEmoji').textContent = item.emoji;
     appContent.querySelector('#generationCard').innerHTML = `<div class="generation-facts"><article><span>TECNOLOGÍA BASE</span><strong>${item.tech}</strong></article><article><span>MEMORIA</span><strong>${item.memory}</strong></article><article><span>SOFTWARE</span><strong>${item.software}</strong></article></div>`;
@@ -699,10 +1307,12 @@ function renderNumbersApp() {
         <section class="lab-panel">
             <div class="panel-heading"><div><span class="eyebrow">CONVERSOR EXPLICATIVO</span><h3>Traductor de numerales</h3></div><span class="pixel-stamp">0b·0x</span></div>
             <div class="control-grid">
-                <label>Número entero<input id="numberInput" type="number" min="0" step="1" value="173"></label>
+                <label>Numeral de entrada<input id="numberInput" type="text" inputmode="text" value="173" autocomplete="off"></label>
                 <label>Está escrito en<select id="numberBase"><option value="10">Decimal · base 10</option><option value="2">Binario · base 2</option><option value="8">Octal · base 8</option><option value="16">Hexadecimal · base 16</option></select></label>
                 <label>Convertir a<select id="targetBase"><option value="2">Binario · base 2</option><option value="8">Octal · base 8</option><option value="10">Decimal · base 10</option><option value="16">Hexadecimal · base 16</option></select></label>
             </div>
+            <label class="slider-control">Valor para representar en 8 bits <output id="numberSliderValue">173</output><input type="range" min="0" max="255" step="1" value="173" data-number-slider></label>
+            <div class="retro-chart" id="numberGraph" aria-label="Magnitud del valor seleccionado"><span class="chart-caption">Valor respecto al máximo de 8 bits</span><div class="chart-track"><i></i></div></div>
             <button type="button" class="retro-button" data-action="convert">¡Convertir y explicar!</button><div class="result-box" id="conversionResult" aria-live="polite"></div>
         </section>
         <section class="lab-panel">
@@ -711,6 +1321,8 @@ function renderNumbersApp() {
                 <label>Tamaño del archivo (MB)<input id="fileMegabytes" type="number" min="0" step="any" value="750"></label>
                 <label>Velocidad de descarga (Mbps)<input id="networkMbps" type="number" min="0.01" step="any" value="100"></label>
             </div>
+            <label class="slider-control">Tamaño para comparar (MB) <output id="fileSizeValue">750 MB</output><input type="range" min="10" max="2000" step="10" value="750" data-storage-slider="size"></label>
+            <div class="retro-chart" id="fileSizeGraph" aria-label="Tamaño de archivo seleccionado"><span class="chart-caption">Tamaño del archivo · escala 0–2000 MB</span><div class="chart-track"><i></i></div></div>
             <button type="button" class="retro-button" data-action="storage-calc">Calcular viaje</button><div class="result-box" id="storageResult" aria-live="polite"></div>
         </section>
         <section class="lab-panel">
@@ -732,6 +1344,12 @@ function convertNumber() {
     const output = appContent.querySelector('#conversionResult');
     const raw = input.value.trim();
     const value = Number.parseInt(raw, from);
+    const numberSlider = appContent.querySelector('[data-number-slider]');
+    if (numberSlider && from === 10 && Number.isInteger(value) && value >= 0 && value <= 255) {
+        numberSlider.value = value;
+        appContent.querySelector('#numberSliderValue').textContent = value;
+        appContent.querySelector('#numberGraph').style.setProperty('--chart-value', `${value / 255 * 100}%`);
+    }
     if (!raw || !Number.isSafeInteger(value) || value < 0 || value.toString(from) !== raw.toLowerCase()) {
         playSound('programError');
         output.innerHTML = '<strong>Ese numeral no corresponde a la base elegida.</strong><p>Usa dígitos válidos y un entero no negativo. Por ejemplo, en base 2 solo se permiten 0 y 1.</p>';
@@ -746,6 +1364,12 @@ function calculateStorage() {
     const size = Number(appContent.querySelector('#fileMegabytes').value);
     const speed = Number(appContent.querySelector('#networkMbps').value);
     const output = appContent.querySelector('#storageResult');
+    const sizeSlider = appContent.querySelector('[data-storage-slider="size"]');
+    if (sizeSlider && size >= 10 && size <= 2000) {
+        sizeSlider.value = Math.round(size / 10) * 10;
+        appContent.querySelector('#fileSizeValue').textContent = `${sizeSlider.value} MB`;
+        appContent.querySelector('#fileSizeGraph').style.setProperty('--chart-value', `${size / 2000 * 100}%`);
+    }
     if (!Number.isFinite(size) || size <= 0 || !Number.isFinite(speed) || speed <= 0) {
         playSound('exclamation');
         output.innerHTML = '<strong>Introduce un tamaño y una velocidad mayores que cero.</strong>';
@@ -795,6 +1419,8 @@ function renderHardwareApp() {
                 <label>Frecuencia del bus (MHz)<input type="number" id="busFrequency" min="1" value="800"></label>
                 <label>Ancho del bus (bits)<input type="number" id="busWidth" min="1" value="64"></label>
             </div>
+            <label class="slider-control">Frecuencia interactiva (MHz) <output id="busFrequencyValue">800 MHz</output><input type="range" min="100" max="2000" step="100" value="800" data-bandwidth-slider="frequency"></label>
+            <div class="retro-chart" id="bandwidthGraph" aria-label="Gráfico de ancho de banda"><span class="chart-caption">Ancho de banda teórico</span><div class="chart-track"><i></i></div></div>
             <button type="button" class="retro-button" data-action="bandwidth">Calcular ancho de banda</button><div class="result-box" id="bandwidthResult" aria-live="polite"></div>
             <div class="bus-controls"><button type="button" class="retro-button" data-action="bus-mode" data-mode="read">▶ Lectura</button><button type="button" class="retro-button" data-action="bus-mode" data-mode="write">◀ Escritura</button></div>
             <div class="bus-stage" id="hardwareBusStage"><div class="data-bus"><span>CPU</span><i>══ DIRECCIONES ══▶</i><span>RAM</span><i>◀══ DATOS ═════▶</i><span>UC</span><i>══ CONTROL ═══▶</i></div><p class="muted">Direcciones: dónde · Datos: qué · Control: leer/escribir y cuándo.</p></div>
@@ -844,6 +1470,12 @@ function calculateBandwidth() {
         return;
     }
     const mb = frequency * width / 8;
+    const slider = appContent.querySelector('[data-bandwidth-slider="frequency"]');
+    if (slider && frequency >= 100 && frequency <= 2000) {
+        slider.value = Math.round(frequency / 100) * 100;
+        appContent.querySelector('#busFrequencyValue').textContent = `${frequency} MHz`;
+        appContent.querySelector('#bandwidthGraph').style.setProperty('--chart-value', `${Math.min(100, mb / 16000 * 100)}%`);
+    }
     result.innerHTML = `<span class="result-label">ANCHO DE BANDA TEÓRICO · 1 TRANSFERENCIA POR CICLO</span><strong class="big-result">${mb.toLocaleString('es')} MB/s <small>(${(mb / 1000).toFixed(2)} GB/s)</small></strong><p>${frequency} MHz × ${width} bits ÷ 8 bits/byte = ${mb.toLocaleString('es')} MB/s. Si hay varias transferencias por ciclo, multiplica por ellas; el rendimiento real también depende del protocolo y la contención.</p>`;
 }
 
@@ -880,6 +1512,8 @@ function renderCpuApp() {
         <section class="lab-panel">
             <div class="panel-heading"><div><span class="eyebrow">ANALIZADOR DE MEMORIA</span><h3>Latencia RAM: el tiempo sí importa</h3></div><span class="pixel-stamp">ns</span></div>
             <div class="control-grid"><label>Frecuencia efectiva (MT/s)<input id="ramRate" type="number" min="1" value="3200"></label><label>Latencia CAS (CL)<input id="ramCas" type="number" min="1" value="16"></label></div>
+            <label class="slider-control">Frecuencia efectiva <output id="memoryRateValue">3200 MT/s</output><input type="range" min="1600" max="6400" step="200" value="3200" data-memory-slider></label>
+            <div class="retro-chart" id="memoryGraph" aria-label="Gráfico comparativo de latencia"><span class="chart-caption">Latencia CAS estimada</span><div class="chart-track"><i></i></div></div>
             <button type="button" class="retro-button" data-action="memory-calc">Calcular latencia real</button><div class="result-box" id="memoryResult" aria-live="polite"></div>
         </section>
         <section class="lab-panel">
@@ -911,6 +1545,12 @@ function calculateMemory() {
         }
         const cycle = 2000 / rate;
         const latency = cycle * cas;
+        const slider = appContent.querySelector('[data-memory-slider]');
+        if (slider && rate >= 1600 && rate <= 6400) {
+            slider.value = Math.round(rate / 200) * 200;
+            appContent.querySelector('#memoryRateValue').textContent = `${rate} MT/s`;
+            appContent.querySelector('#memoryGraph').style.setProperty('--chart-value', `${Math.min(100, latency / 20 * 100)}%`);
+        }
         output.innerHTML = `<span class="result-label">LATENCIA CAS ESTIMADA</span><strong class="big-result">${latency.toFixed(2)} ns</strong><p>DDR transfiere dos veces por ciclo: reloj real ≈ ${rate} ÷ 2 = ${(rate / 2).toFixed(0)} MHz. Tiempo de ciclo ≈ 1 ÷ ${(rate / 2).toFixed(0)} MHz = ${cycle.toFixed(3)} ns. Latencia CAS ≈ ${cas} × ${cycle.toFixed(3)} ns. Es una estimación CAS; no incluye toda la latencia del sistema.</p>`;
         return;
     }
@@ -941,6 +1581,8 @@ function renderStorageApp() {
             <div class="flash-result" id="flashResult"></div>
             <div class="storage-compare"><article><span>🧲 HDD</span><p>Guarda bits como cambios magnéticos en platos giratorios. Gran capacidad; partes móviles y acceso mecánico.</p></article><article><span>⚡ SSD NAND</span><p>Guarda carga eléctrica en celdas sin partes móviles. SLC→QLC guarda más bits/celda, normalmente con menor resistencia de escritura.</p></article></div>
             <div class="control-grid"><label>Tiempo sin energía (meses)<input id="retentionMonths" type="number" min="0" max="120" value="12"></label><label>Temperatura de almacenamiento<select id="retentionTemperature"><option value="25">Fresca · 25 °C</option><option value="40">Templada · 40 °C</option><option value="55">Caliente · 55 °C</option></select></label></div>
+            <label class="slider-control">Meses sin energía <output id="retentionValue">12 meses</output><input type="range" min="0" max="120" step="1" value="12" data-retention-slider></label>
+            <div class="retro-chart risk-chart" id="retentionGraph" aria-label="Indicador heurístico de riesgo de retención"><span class="chart-caption">Tendencia educativa de riesgo</span><div class="chart-track"><i></i></div></div>
             <div class="result-box" id="retentionResult" aria-live="polite"></div>
             <button type="button" class="retro-button" data-action="bitrot-check">Simular verificación de checksum</button><div class="result-box" id="bitrotResult" aria-live="polite">Bit rot: un checksum puede detectar cambios accidentales, pero necesitas una copia íntegra para restaurar.</div>
             <p class="muted">El indicador de retención es una heurística educativa, no una garantía de duración: influyen temperatura, desgaste, uso y diseño del dispositivo.</p>
@@ -1000,6 +1642,12 @@ function renderRetention(content) {
     const score = Math.max(0, months) / 24 + Math.max(0, temperature - 25) / 30 + (bits - 1) * 0.35;
     const level = score < 1 ? 'MENOR' : score < 2 ? 'ELEVADA' : 'MAYOR';
     const className = score < 1 ? 'build-pass' : score < 2 ? 'build-warn' : 'build-fail';
+    const slider = content.querySelector('[data-retention-slider]');
+    if (slider && months >= 0 && months <= 120) {
+        slider.value = months;
+        content.querySelector('#retentionValue').textContent = `${months} meses`;
+        content.querySelector('#retentionGraph').style.setProperty('--chart-value', `${Math.min(100, score / 3 * 100)}%`);
+    }
     content.querySelector('#retentionResult').innerHTML = `<span class="build-status ${className}">TENDENCIA DE RIESGO: ${level}</span><p>${selected} · ${months} meses · ${temperature} °C. Cuantas más cargas por celda, más sensible suele ser la retención al desgaste; el calor y el tiempo elevan el riesgo. Mantén varias copias y verifica su integridad.</p>`;
 }
 
@@ -1033,6 +1681,8 @@ function renderSystemsApp() {
         <section class="lab-panel">
             <div class="panel-heading"><div><span class="eyebrow">PROGRAMA ≠ PROCESO</span><h3>De receta en disco a tarea viva</h3></div><span class="pixel-stamp">RAM</span></div>
             <div class="program-process" id="processModel"><article><span>📀 PROGRAMA</span><strong>Archivo estático en disco</strong><p>Instrucciones y datos guardados; todavía no consume un turno de CPU.</p></article><div class="process-arrow">→ doble clic →</div><article><span>🧠 PROCESO</span><strong>Instancia en ejecución</strong><p>Espacio virtual, páginas en RAM o swap y un quantum del planificador.</p></article></div>
+            <label class="slider-control">Duración del quantum <output id="quantumValue">10 ms</output><input type="range" min="2" max="20" step="1" value="10" data-quantum-slider></label>
+            <div class="retro-chart" id="quantumGraph" aria-label="Duración seleccionada del quantum"><span class="chart-caption">Tiempo de CPU asignado</span><div class="chart-track"><i></i></div></div>
             <button type="button" class="retro-button" data-action="process-toggle">Simular quantum de CPU</button><div class="result-box" id="processResult">El programa espera en disco. Inícialo para crear un proceso.</div>
         </section>
         <section class="lab-panel">

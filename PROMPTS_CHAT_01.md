@@ -1,0 +1,150 @@
+# Prompts formalizados — Chat 01
+
+Se consolidaron las solicitudes relacionadas en cuatro prompts amplios para facilitar su reutilización. Cada uno conserva el objetivo y los requisitos esenciales del chat original, con criterios de aceptación breves.
+
+## Prompt 1 — Crear la base y experiencia de arranque de RetroOS
+
+**Objetivo:** Construir una página web sencilla y ordenada que simule el inicio de un sistema operativo retro.
+
+**Prompt formalizado:**
+
+> Crea una página web con HTML, CSS y JavaScript separados y una estructura clara. Al abrirla, muestra únicamente un botón de encendido centrado. Al pulsarlo, reproduce una animación de arranque inspirada en Windows 98 y luego muestra un escritorio de un sistema operativo ficticio, con estética retro y una interfaz simple, limpia y fácil de ampliar.
+
+**Aceptación:** Los archivos están separados; al cargar solo se ve el botón; al activarlo se muestra la animación y luego el escritorio.
+
+## Prompt 2 — Crear el laboratorio interactivo de los seis pilares
+
+**Objetivo:** Integrar en RetroOS aplicaciones educativas, interactivas y entretenidas que cubran los requisitos de Arquitectura del Computador.
+
+**Prompt formalizado:**
+
+> Añade al escritorio una aplicación interactiva por cada uno de estos seis pilares. Usa los requisitos de la asignatura como guía, explica los conceptos con claridad y permite aprender mediante simulaciones, cálculos, comparaciones o diagnósticos; evita que las aplicaciones sean solo texto estático.
+>
+> 1. **Evolución y arquitecturas:** compara generaciones desde válvulas de vacío hasta computación cuántica (tecnología, memoria y software) y simula las diferencias entre Von Neumann y Harvard, incluidos sus buses y el cuello de botella.
+> 2. **Sistemas numéricos, datos y lógica:** convierte entre decimal, binario, octal y hexadecimal mostrando el procedimiento; compara almacenamiento en base 1024 con transmisión en base 1000 y calcula tiempos de descarga; simula compuertas AND, OR y NOT con un ejemplo aplicado.
+> 3. **Placa madre, compatibilidad y buses:** permite armar equipos para perfiles de oficina, gaming y servidor/renderizado con factores de forma, RAM y almacenamiento variados; detecta y justifica incompatibilidades y cuellos de botella; simula buses de datos, direcciones y control y calcula ancho de banda como frecuencia × ancho del bus ÷ 8.
+> 4. **CPU y memoria:** anima Fetch–Decode–Execute–Store mostrando Unidad de Control, ALU y registros PC, IR, MAR, MDR y acumulador; calcula latencia RAM con frecuencia efectiva y CAS; simula dirección efectiva indexada y segmento:desplazamiento x86.
+> 5. **Almacenamiento, diagnóstico y respaldo:** compara HDD y SSD NAND SLC/MLC/TLC/QLC, retención y Bit Rot; evalúa la regla 3-2-1-1-0; presenta al menos cuatro casos de fallas de hardware para diagnosticar causa raíz y solución.
+> 6. **Sistemas operativos:** representa usuario, aplicaciones, sistema operativo, kernel/drivers y hardware; simula llamadas al sistema y diferencia programa de proceso, quanta y memoria virtual; recomienda sistemas operativos y sistemas de archivos para escenarios de escritorio, nube, móvil y sistemas embebidos críticos, justificando la elección.
+
+**Aceptación:** Hay una aplicación identificable para cada pilar; cada una ofrece una actividad práctica y explica sus resultados. No afirmes haber consultado materiales del curso que no estén disponibles y deja el contenido fácil de corregir.
+
+## Prompt 3 — Pulir el escritorio y administrar ventanas
+
+**Objetivo:** Mantener un escritorio limpio y ofrecer un comportamiento de ventanas similar al de un sistema operativo de escritorio.
+
+**Prompt formalizado:**
+
+> Simplifica el escritorio: organiza los iconos en dos columnas, usa un icono claro para “Dentro del SO” y elimina textos grandes o invasivos. Permite abrir varias aplicaciones a la vez, mover sus ventanas y acceder a cada una desde la barra de tareas. Añade controles para minimizar, maximizar/restaurar y cerrar; al restaurar, conserva tamaño y posición anteriores. Permite redimensionar desde bordes y esquinas, muestra los cursores correspondientes y aplica límites mínimos y máximos. Maximizar debe ocupar todo el escritorio; arrastrar una ventana maximizada debe restaurarla y continuar el movimiento. Asegura que las ventanas puedan desplazarse hacia la izquierda y hacia abajo sin perder acceso a su barra de título.
+
+**Aceptación:** Se pueden abrir y alternar varias ventanas, moverlas, redimensionarlas, minimizarlas, restaurarlas, maximizarlas y cerrarlas sin perder su estado ni dejarlas inaccesibles.
+
+## Prompt 4 — Integrar audio y publicar el proyecto
+
+**Objetivo:** Añadir sonidos apropiados, asegurar su funcionamiento local y en GitHub Pages, y publicar los cambios autorizados.
+
+**Prompt formalizado:**
+
+> Integra sonidos en las acciones apropiadas de RetroOS, como inicio, apagado, menú, controles de ventana y resultados de simuladores. Maneja los errores de audio sin interrumpir la interfaz. Comprueba las rutas en GitHub Pages: no solicites archivos que no estén publicados y, si los MP3 no están disponibles, utiliza una alternativa compatible, como tonos generados por el navegador. Evita que la caché mantenga una versión antigua del JavaScript. Corrige también los iconos que no se vean, como el de apagado. Antes de publicar, revisa la rama y los cambios; sube a `main` solo los archivos autorizados y confirma el resultado del despliegue. No publiques audios protegidos ni scripts para descargarlos sin autorización de redistribución.
+
+**Aceptación:** No hay solicitudes 404 de audio en Pages, las acciones siguen funcionando aunque el audio falle, los iconos son visibles y se informa con precisión qué se publicó y qué se excluyó.
+
+---
+
+**Criterio general para futuras iteraciones:** conserva el diseño existente, modifica solo lo necesario, verifica los comportamientos solicitados y reporta cualquier limitación o requisito que dependa de materiales no proporcionados.
+
+## Prompt 5 — Trivia de supervivencia CIH y fondo binario
+
+**Objetivo:** Añadir al escritorio una experiencia de trivia retro inspirada en la historia del virus CIH/Chernobyl y un fondo animado de números binarios.
+
+**Prompt formalizado:**
+
+> Actualiza `NO ABRIR.exe` como un reto interactivo de trivia sobre los seis pilares de Arquitectura del Computador. Usa preguntas de dificultad media, con opciones claras y una explicación breve tras responder. Una respuesta incorrecta debe reducir progresivamente la integridad del escritorio y activar efectos visuales de corrupción; al llegar a cero, muestra un bloqueo ficticio y permite reiniciar/reparar el reto. Una respuesta correcta contiene el incidente y permite continuar. Mientras `NO ABRIR.exe` esté abierto, activa un modo visual verde de alto contraste con columnas animadas de bits a pantalla completa y barra de tareas negra. Bloquea la interacción con el resto del escritorio mientras el reto está activo; al salir, restaura el escritorio habitual.
+
+**Criterio de seguridad y aceptación:** Los efectos se limitan a la página; nunca borran archivos, ejecutan comandos ni alteran el sistema real. El fondo se anima, la trivia cubre varios pilares y el reto puede reiniciarse o cerrarse.
+
+### Cambios realizados
+
+- Se reemplazó el terminal de broma por una trivia con preguntas de arquitectura, sistemas numéricos, hardware, CPU, respaldos y sistemas operativos.
+- Las respuestas incorrectas reducen la integridad virtual y activan efectos visuales; el bloqueo es reversible desde la misma aplicación.
+- El fondo binario aparece solo mientras `NO ABRIR.exe` está abierto y se restaura al cerrarlo.
+- Se mantuvo una salida visible del reto; no se añadió comportamiento destructivo real.
+- Se corrigió el fondo: se conserva el escritorio habitual y, durante el reto, se usa un tema verde de alto contraste con barra negra y columnas binarias a pantalla completa.
+
+## Prompt 6 — Modo inmersivo de alto contraste
+
+**Objetivo:** Hacer que la app de trivia se sienta como un takeover visual y que enfoque al participante en el reto.
+
+**Prompt formalizado:**
+
+> Al abrir `NO ABRIR.exe`, reproduce una animación de entrada lenta y por fases que haga visible la carga y los cambios de interfaz. Activa un tema verde de alto contraste y cambia la barra de tareas a negro. Muestra el reto en una ventana, dejando visible el escritorio binario. Mientras el reto está abierto, bloquea la interacción con las demás aplicaciones y controles del escritorio. Retira el botón de salida; permite salir únicamente con `Shift+X` y restaura el escritorio al usar esa combinación.
+
+**Criterio de aceptación:** La animación muestra varias etapas durante unos segundos. La experiencia bloquea las demás interacciones solo durante el reto y `Shift+X` restaura el escritorio. El bloqueo es interno a RetroOS, no permanente ni aplicado al sistema o navegador.
+
+### Cambios realizados
+
+- Se añadió la animación de entrada y el tema verde/negro de alto contraste para el reto.
+- La ventana de trivia se muestra en modo ventana sobre el escritorio visible, la barra de tareas se vuelve negra y las demás aplicaciones quedan temporalmente inactivas.
+- Se retiró el botón de salida; la única salida del modo de reto dentro de RetroOS es `Shift+X`.
+- La entrada ahora muestra varias fases de carga y cambios antes de revelar la trivia.
+- Se reconstruyó el renderizado inicial de la app y de cada pregunta, que estaban vacíos en el archivo editado manualmente.
+- El modo no se vuelve irreversible: se conserva una salida para impedir un bloqueo persistente del navegador o del equipo.
+
+## Prompt 8 — Transición lenta y daño visual de iconos
+
+**Objetivo:** Hacer más gradual el cambio del escritorio a la trivia y mostrar sus efectos sobre el fondo y los iconos.
+
+**Prompt formalizado:**
+
+> Al abrir `NO ABRIR.exe`, muestra primero una ventana de terminal con muchas líneas de estado ficticias. Durante esa fase, no muestres ni la trivia ni el fondo binario. Cuando termine la salida del terminal, activa el fondo binario y revela la trivia en una ventana normal. Las respuestas incorrectas deben dañar visualmente, de forma progresiva, los iconos del escritorio; al cerrar el reto, restaura todos los iconos y el escritorio.
+
+**Criterio de aceptación:** La transición dura aproximadamente cinco segundos; la app no ocupa toda la pantalla; el fondo sigue visible alrededor de la ventana y el daño de iconos se revierte al reiniciar o salir con `Shift+X`.
+
+### Cambios realizados
+
+- La transición ahora dura cinco segundos y muestra instrucciones de terminal progresivamente.
+- Durante la terminal se mantienen ocultos la trivia y el fondo binario; al terminar, se activa el fondo y aparece la trivia.
+- El popup de fases se sustituyó por una terminal con líneas de estado ficticias que aparecen progresivamente.
+- La trivia aparece en una ventana centrada; el fondo binario y los iconos permanecen visibles alrededor.
+- Las respuestas incorrectas desvanecen y distorsionan progresivamente iconos; una respuesta correcta puede recuperar parte de ellos.
+- Al reiniciar o salir con `Shift+X`, los iconos vuelven a su estado normal.
+
+## Prompt 9 — Temporizador y limpieza de la trivia
+
+**Objetivo:** Añadir presión de tiempo progresiva y simplificar la presentación de las preguntas.
+
+**Prompt formalizado:**
+
+> Da a cada pregunta un tiempo para responder: empieza con 20 segundos y reduce gradualmente hasta 6 segundos en la pregunta 14; después permanece en 6 segundos. Si el tiempo se agota, no penalices ni dañes iconos: muestra un mensaje y permite continuar. Centra las opciones de respuesta, elimina la barra y el indicador visible de integridad, y mantén la interfaz limpia.
+
+**Criterio de aceptación:** La cuenta regresiva se reinicia por pregunta y sigue la curva especificada; el vencimiento no modifica la integridad del juego; las opciones están centradas y no se muestra la integridad.
+
+## Prompt 10 — Introducción y música para la trivia
+
+**Objetivo:** Presentar el reto con humor y ambientar la trivia con música en bucle.
+
+**Prompt formalizado:**
+
+> Antes de comenzar la trivia de `NO ABRIR.exe`, muestra una introducción breve y juguetona que explique que el PC virtual está en juego. Incluye un botón «Presiona para continuar»; al pulsarlo, inicia la trivia y reproduce `assets/ago2.mp3` en bucle como música de fondo. Detén la música al salir del reto.
+
+**Criterio de aceptación:** La introducción aparece antes de la primera pregunta; la música comienza tras la interacción del usuario, continúa en bucle durante la trivia y se detiene al cerrar el reto. Aclara en el texto que la consecuencia es solo virtual.
+
+## Prompt 7 — Integrar visualmente el icono de NO ABRIR.exe
+
+**Objetivo:** Evitar que el icono del reto destaque de forma exagerada en el escritorio.
+
+**Prompt formalizado:**
+
+> Haz que el icono de `NO ABRIR.exe` use el mismo tamaño, posición, fondo y estilo que los demás iconos del escritorio. Quita el marco, el color y la animación especiales, conservando su símbolo y su etiqueta.
+
+**Criterio de aceptación:** El icono queda integrado en la cuadrícula normal y mantiene su funcionalidad.
+
+## Prompt 11 — Corregir audio, ritmo y centrado de la trivia
+
+**Objetivo:** Asegurar la reproducción de la música local y en GitHub Pages, y hacer la trivia más ágil y legible.
+
+**Prompt formalizado:**
+
+> Declara `assets/ago2.mp3` como pista de audio en `index.html` con una ruta relativa que también funcione bajo el subdirectorio de GitHub Pages. Inicia el audio en bucle al pulsar «Presiona para continuar» y detenlo al salir; informa si no puede cargarse. Haz más sencillas las primeras preguntas y aleatoriza las restantes. Reduce las explicaciones a frases muy cortas, juguetonas y centradas. Centra el título, preguntas, temporizador, respuestas, mensajes y botones de `NO ABRIR.exe`.
+
+**Criterio de aceptación:** El audio puede reproducirse al iniciar la trivia tanto en local como en Pages; las primeras preguntas son fáciles, las respuestas no interrumpen el ritmo y todos los elementos de la interfaz quedan centrados.

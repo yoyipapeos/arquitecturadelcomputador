@@ -28,6 +28,12 @@
         </section>
 
         <section class="desktop" id="desktop" aria-label="Escritorio RetroOS" hidden>
+            <div class="binary-wallpaper" id="binaryWallpaper" aria-hidden="true"></div>
+            <div class="virus-transition" id="virusTransition" aria-hidden="true" hidden>
+                <header class="virus-terminal-bar"><span>CIH // RETROOS CONSOLE</span><span>SESSION ACTIVE</span></header>
+                <div class="virus-transition-log" id="virusTransitionLog"></div>
+                <span class="virus-terminal-cursor" aria-hidden="true">_</span>
+            </div>
             <div class="desktop-icons" aria-label="Aplicaciones del laboratorio">
                 <button class="desktop-icon" type="button" data-app="evolution">
                     <span class="icon-art" aria-hidden="true">🧬</span><span>Máquinas del tiempo</span>
@@ -46,6 +52,15 @@
                 </button>
                 <button class="desktop-icon" type="button" data-app="systems">
                     <span class="icon-art" aria-hidden="true">💻</span><span>Dentro del SO</span>
+                </button>
+                <button class="desktop-icon" type="button" data-app="mines">
+                    <span class="icon-art" aria-hidden="true">💣</span><span>Buscaminas</span>
+                </button>
+                <button class="desktop-icon" type="button" data-app="pacman">
+                    <span class="icon-art" aria-hidden="true">🐍</span><span>Snake</span>
+                </button>
+                <button class="desktop-icon" type="button" data-app="virus">
+                    <span class="icon-art" aria-hidden="true">☣️</span><span>NO ABRIR.exe</span>
                 </button>
             </div>
 
@@ -79,6 +94,9 @@
                 <button type="button" data-app="cpu"><span>⚙️</span> CPU en acción</button>
                 <button type="button" data-app="storage"><span>🛡️</span> Rescate de datos</button>
                 <button type="button" data-app="systems"><span>💻</span> Dentro del SO</button>
+                <button type="button" data-app="mines"><span>💣</span> Buscaminas</button>
+                <button type="button" data-app="pacman"><span>🐍</span> Snake</button>
+                <button type="button" class="suspicious-menu-item" data-app="virus"><span>☣️</span> NO ABRIR.exe</button>
                 <div class="start-menu-divider"></div>
                 <button type="button" id="shutDownButton">
                     <svg class="shutdown-icon" viewBox="0 0 48 48" aria-hidden="true">
@@ -99,6 +117,9 @@
             </footer>
         </section>
     </main>
-    <script src="js/script.js?v=audio-assets"></script>
+    <audio id="virusMusic" hidden preload="none" loop aria-hidden="true">
+        <source src="./assets/ago2.mp3" type="audio/mpeg">
+    </audio>
+    <script src="js/script.js?v=fast-quiz-music"></script>
 </body>
 </html>

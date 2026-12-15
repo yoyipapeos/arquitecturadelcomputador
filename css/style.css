@@ -160,10 +160,304 @@ button {
 
 .desktop {
     color: #101010;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
     background-color: #078080;
     background-image:
         radial-gradient(ellipse at 50% 44%, #0c8b8b 0, #078080 65%, #057575 100%);
     animation: desktop-appear 700ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.binary-wallpaper {
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14px, 1fr));
+    overflow: hidden;
+    padding: 0 4px;
+    color: #6aff9a;
+    opacity: 0;
+    pointer-events: none;
+    user-select: none;
+}
+
+.desktop.is-virus-running .binary-wallpaper {
+    opacity: .28;
+}
+
+.binary-wallpaper span {
+    overflow: hidden;
+    font: 12px/1.15 "Courier New", monospace;
+    overflow-wrap: anywhere;
+    text-shadow: 0 0 7px #34ff76;
+}
+
+.virus-transition {
+    position: absolute;
+    z-index: 9998;
+    top: 50%;
+    left: 50%;
+    display: flex;
+    width: min(560px, calc(100vw - 32px));
+    height: min(410px, calc(100dvh - 64px));
+    flex-direction: column;
+    overflow: hidden;
+    color: #62ff86;
+    background: #020805f5;
+    border: 1px solid #62ff86;
+    box-shadow: 0 0 28px #20ff5a66, 0 12px 50px #000b, inset 0 0 24px #20ff5a12;
+    font: 11px/1.5 "Courier New", monospace;
+    transform: translate(-50%, -50%);
+}
+
+.virus-terminal-bar {
+    display: flex;
+    min-height: 28px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 10px;
+    color: #001b08;
+    background: #62ff86;
+    font: 700 10px "Courier New", monospace;
+}
+
+.virus-transition-log {
+    flex: 1;
+    overflow: hidden;
+    padding: 12px 14px 0;
+    color: #a4ffb9;
+    text-align: left;
+}
+
+.virus-terminal-line {
+    min-height: 16px;
+    white-space: pre-wrap;
+}
+
+.virus-terminal-line.is-system { color: #fff; font-weight: 700; }
+.virus-terminal-line.is-info { color: #7ceaff; }
+.virus-terminal-line.is-warn { color: #ffdb70; }
+.virus-terminal-line.is-ok { color: #71ff91; }
+
+.virus-terminal-cursor {
+    align-self: flex-start;
+    margin: 0 14px 10px;
+    color: #62ff86;
+    animation: terminal-cursor-blink 700ms steps(2, end) infinite;
+}
+
+.desktop.is-virus-entering .virus-transition {
+    animation: virus-transition-open 5s ease both;
+}
+
+.desktop.is-virus-entering .app-window[data-app-window="virus"] {
+    visibility: hidden;
+}
+
+.desktop.is-virus-corrupted {
+    animation: desktop-glitch 180ms steps(2, end) infinite;
+}
+
+.desktop.is-virus-running.is-virus-corrupted .binary-wallpaper {
+    color: #ff5268;
+    opacity: .7;
+}
+
+.desktop.is-virus-running {
+    color: #43ff77;
+    background-color: #001b08;
+    background-image: radial-gradient(ellipse at center, #063d18 0, #001b08 72%, #000 100%);
+}
+
+.desktop.is-virus-entering .binary-wallpaper {
+    animation: virus-entry-flash 2.8s steps(2, end);
+}
+
+.desktop.is-virus-running .desktop-icons,
+.desktop.is-virus-running .start-menu,
+.desktop.is-virus-running .taskbar,
+.desktop.is-virus-running .app-window:not([data-app-window="virus"]) {
+    pointer-events: none;
+}
+
+.desktop.is-virus-running .app-window[data-app-window="virus"] {
+    z-index: 9997 !important;
+    top: calc((100dvh - 42px) / 2) !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: min(680px, calc(100vw - 36px)) !important;
+    height: min(560px, calc(100dvh - 76px)) !important;
+    min-width: min(320px, calc(100vw - 36px)) !important;
+    min-height: min(200px, calc(100dvh - 76px)) !important;
+    transform: translate(-50%, -50%) !important;
+    animation: virus-takeover 1.4s cubic-bezier(.16, 1, .3, 1) both;
+}
+
+.desktop.is-virus-running .app-window[data-app-window="virus"] .window-controls,
+.desktop.is-virus-running .app-window[data-app-window="virus"] .window-resize-edge {
+    display: none;
+}
+
+.desktop.is-virus-running .taskbar {
+    position: fixed;
+    z-index: 10001;
+    color: #48ff78;
+    background: #000;
+    border-top: 2px solid #48ff78;
+    box-shadow: 0 -2px #001c09;
+}
+
+.desktop.is-virus-running .taskbar *,
+.desktop.is-virus-running .start-button,
+.desktop.is-virus-running .taskbar-window-button,
+.desktop.is-virus-running .taskbar-tray {
+    color: #48ff78;
+    background-color: #000;
+    border-color: #48ff78;
+}
+
+.desktop.is-virus-running .virus-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100%;
+    box-sizing: border-box;
+    width: 100%;
+    text-align: center;
+    color: #70ff91;
+    background: #001006;
+    font-family: "Courier New", monospace;
+}
+
+.desktop.is-virus-running .virus-heading {
+    justify-content: center;
+    text-align: center;
+    color: #7dff9d;
+    border-bottom: 1px solid #32c85c;
+    padding-bottom: 10px;
+}
+
+.desktop.is-virus-running #virusTrivia,
+.desktop.is-virus-running #virusChallenge {
+    width: 100%;
+}
+
+.desktop.is-virus-running .virus-intro {
+    width: min(100%, 640px);
+    max-width: 640px;
+    margin: 24px auto;
+    padding: 22px;
+    border: 1px solid #32c85c;
+    background: #001b08;
+    text-align: center;
+    box-sizing: border-box;
+}
+
+.desktop.is-virus-running .virus-intro h3 {
+    margin: 12px 0;
+    color: #d7ffe0;
+    font-size: 22px;
+}
+
+.desktop.is-virus-running .virus-intro p {
+    max-width: 48ch;
+    margin-right: auto;
+    margin-left: auto;
+    color: #d7ffe0;
+    line-height: 1.6;
+}
+
+.desktop.is-virus-running .virus-screen .retro-button {
+    display: inline-flex;
+    align-self: center;
+    justify-content: center;
+    margin: 14px auto 0;
+    text-align: center;
+}
+
+.desktop.is-virus-running .virus-question-meta {
+    justify-content: center;
+    text-align: center;
+}
+
+.desktop.is-virus-running .virus-question {
+    max-width: 620px;
+    margin: 16px auto;
+    border-color: #32c85c;
+    background: #001b08;
+    box-sizing: border-box;
+}
+
+.desktop.is-virus-running .virus-question h3,
+.desktop.is-virus-running .virus-feedback,
+.desktop.is-virus-running .virus-question-meta {
+    color: #d7ffe0;
+}
+
+.desktop.is-virus-running .virus-feedback,
+.desktop.is-virus-running .virus-audio-status,
+.desktop.is-virus-running .virus-shortcut {
+    text-align: center;
+}
+
+.desktop.is-virus-running .virus-audio-status {
+    color: #ffe083;
+    font-size: 12px;
+}
+
+.desktop.is-virus-running .virus-screen .retro-button {
+    color: #8dffa8;
+    background: #001b08;
+    border-color: #4bff78;
+}
+
+.desktop.is-virus-running .desktop-icon {
+    transition: opacity 450ms ease, filter 450ms ease, transform 450ms ease;
+}
+
+.desktop.is-virus-running .desktop-icon.is-virus-damaged {
+    opacity: .16;
+    filter: grayscale(1) hue-rotate(300deg) blur(1px);
+    transform: rotate(-4deg) scale(.9);
+    animation: icon-corruption 680ms steps(2, end) infinite;
+}
+
+.desktop.is-virus-running .desktop-icon.is-virus-damaged::after {
+    position: absolute;
+    inset: auto 0 12px;
+    color: #ff5268;
+    content: "CORRUPTO";
+    font: 700 9px "Courier New", monospace;
+    text-align: center;
+    text-shadow: 0 0 6px #ff204c;
+}
+
+.desktop.is-virus-critical .app-window[data-app-window="virus"] {
+    box-shadow: inset 0 0 70px #ff204c, 0 0 24px #ff204c;
+}
+
+.desktop.is-virus-running .virus-shortcut {
+    display: block;
+    margin-top: 20px;
+    color: #8dffa8;
+    font: 12px "Courier New", monospace;
+    letter-spacing: .1em;
+    text-align: center;
+}
+
+.desktop::after {
+    position: fixed;
+    z-index: 9999;
+    inset: 0;
+    background:
+        repeating-linear-gradient(to bottom, #0710140a 0 1px, transparent 1px 4px),
+        radial-gradient(ellipse at center, transparent 58%, #03101420 100%);
+    content: "";
+    pointer-events: none;
 }
 
 .desktop-icons {
@@ -175,6 +469,8 @@ button {
 }
 
 .desktop-icon {
+    position: relative;
+    z-index: 1;
     display: flex;
     width: 92px;
     min-height: 82px;
@@ -196,6 +492,107 @@ button {
     background: #ffffff25;
     border: 1px dotted #e8ffff;
     outline: none;
+}
+
+.suspicious-menu-item { color: #9c1717; font-weight: 700; }
+
+.game-panel { text-align: center; }
+.game-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    text-align: left;
+}
+.mines-grid {
+    display: grid;
+    grid-template-columns: repeat(9, minmax(27px, 36px));
+    justify-content: center;
+    gap: 3px;
+}
+.mine-cell {
+    aspect-ratio: 1;
+    padding: 0;
+    border: 2px outset #ddd;
+    background: #c0c0c0;
+    color: #1452a1;
+    font-weight: 700;
+    cursor: pointer;
+}
+.mine-cell.is-revealed { border: 1px solid #999; background: #eee; cursor: default; }
+.mine-cell.is-mine { background: #f66; }
+.mine-cell.is-flagged { color: #b51d1d; }
+.snake-board {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(15px, 24px));
+    justify-content: center;
+    padding: 6px;
+    background: #17251d;
+    border: 3px solid #466a50;
+}
+.snake-cell {
+    display: grid;
+    width: min(4vw, 24px);
+    height: min(4vw, 24px);
+    place-items: center;
+    background: #263b2d;
+    color: #d7edcf;
+    font-size: 15px;
+}
+.snake-cell.snake-head { background: #a9e34b; color: #173113; border-radius: 6px; }
+.snake-cell.snake-body { background: #5da64a; border-radius: 5px; }
+.snake-cell.snake-food { background: #263b2d; }
+.snake-controls { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+.snake-controls button { min-width: 42px; min-height: 36px; font-size: 18px; cursor: pointer; }
+.virus-screen { width: 100%; padding: 16px; background: #211919; color: #f3eeee; }
+.virus-heading { display: flex; align-items: center; gap: 12px; color: #ff6b6b; }
+.virus-heading > span { font-size: 36px; }
+.virus-heading h2 { margin: 3px 0 12px; }
+.virus-question-meta { display: flex; justify-content: center; align-items: center; gap: 18px; margin: 10px 0 16px; color: #d7ffe0; font: 12px "Courier New", monospace; }
+.virus-question-meta strong { min-width: 48px; color: #70ff91; font-size: 18px; text-align: right; }
+.virus-question-meta strong.is-urgent { color: #ff6b6b; animation: terminal-cursor-blink 450ms steps(2, end) infinite; }
+.virus-question { width: 100%; margin: 16px auto; padding: 14px; border: 1px solid #604343; background: #160f0f; }
+.virus-question h3 { margin: 0 0 16px; color: #fff; font-size: 16px; text-align: center; }
+.virus-answers { display: flex; flex-direction: column; align-items: center; gap: 9px; }
+.virus-answers .retro-button { width: min(100%, 460px); justify-content: center; text-align: center; }
+.virus-feedback { min-height: 22px; margin: 12px auto; color: #ffe083; text-align: center; }
+.virus-audio-status { text-align: center; }
+.virus-screen .retro-button:disabled { opacity: .55; cursor: not-allowed; }
+.virus-screen .retro-button.is-correct { border-color: #51e878; }
+.virus-screen .retro-button.is-wrong { border-color: #ff5268; }
+@keyframes desktop-glitch {
+    0% { transform: translateX(0); }
+    25% { transform: translateX(2px); }
+    50% { transform: translateX(-1px); }
+    75% { transform: translateY(1px); }
+    100% { transform: translate(0); }
+}
+@keyframes virus-takeover {
+    0% { opacity: 0; clip-path: inset(48% 0); filter: brightness(4); }
+    28% { opacity: 1; clip-path: inset(0); filter: brightness(2.4); }
+    72% { opacity: 1; filter: brightness(1.5); }
+    100% { opacity: 1; clip-path: inset(0); filter: brightness(1); }
+}
+@keyframes virus-transition-open {
+    0% { opacity: 0; clip-path: inset(50% 0); filter: brightness(4); transform: translate(-50%, -50%) scaleY(.02); }
+    18% { opacity: 1; clip-path: inset(0); filter: brightness(2); transform: translate(-50%, -50%) scaleY(1.02); }
+    80% { opacity: 1; clip-path: inset(0); filter: brightness(1); transform: translate(-50%, -50%) scaleY(1); }
+    100% { opacity: 0; clip-path: inset(0); }
+}
+@keyframes virus-entry-flash {
+    0%, 100% { opacity: .28; }
+    18%, 72% { opacity: .9; color: #fff; }
+}
+@keyframes icon-corruption {
+    0%, 100% { translate: 0; }
+    25% { translate: 2px -1px; }
+    50% { translate: -2px 1px; }
+    75% { translate: 1px 2px; }
+}
+@keyframes terminal-cursor-blink {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0; }
 }
 
 .icon-art {
@@ -680,15 +1077,15 @@ button {
 
 .pixel-stamp {
     display: inline-grid;
-    min-width: 42px;
-    min-height: 34px;
+    min-width: 34px;
+    min-height: 22px;
     place-items: center;
-    padding: 4px;
-    color: #fff;
-    background: #087c7c;
-    border: 2px solid;
-    border-color: #5bc4bf #034d4d #034d4d #5bc4bf;
-    font: 700 11px "Courier New", monospace;
+    padding: 3px 6px;
+    color: #075f60;
+    background: #d7e5e5;
+    border: 1px solid #8aabab;
+    font: 700 10px "Courier New", monospace;
+    pointer-events: none;
 }
 
 .control-grid {
@@ -728,6 +1125,65 @@ button {
 .control-grid select:focus {
     outline: 2px solid #087c7c;
     outline-offset: 1px;
+}
+
+.slider-control {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 7px 12px;
+    margin: 12px 0 8px;
+    color: #303030;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.slider-control output {
+    min-width: 58px;
+    padding: 2px 5px;
+    color: #075f60;
+    background: #d7e5e5;
+    border: 1px solid #9aabab;
+    font: 700 11px "Courier New", monospace;
+    text-align: center;
+}
+
+.slider-control input[type="range"] {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 18px;
+    margin: 0;
+    accent-color: #087c7c;
+    cursor: ew-resize;
+}
+
+.retro-chart {
+    margin: 8px 0 12px;
+    padding: 8px 9px;
+    background: #f7f7f7;
+    border: 1px solid #c1c1c1;
+}
+
+.chart-caption {
+    display: block;
+    margin-bottom: 6px;
+    color: #555;
+    font: 10px "Courier New", monospace;
+}
+
+.chart-track {
+    height: 12px;
+    overflow: hidden;
+    background: repeating-linear-gradient(90deg, #e1e1e1 0 9%, #f7f7f7 9% 10%);
+    border: 1px solid #888;
+}
+
+.chart-track i {
+    display: block;
+    width: var(--chart-value, 50%);
+    height: 100%;
+    background: repeating-linear-gradient(90deg, #087c7c 0 8px, #159494 8px 10px);
+    transition: width 180ms steps(8, end);
 }
 
 .retro-button {
