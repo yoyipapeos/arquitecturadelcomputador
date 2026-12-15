@@ -158,3 +158,13 @@ Se consolidaron las solicitudes relacionadas en cuatro prompts amplios para faci
 > Inicia la música al abrir `NO ABRIR.exe`, con la interacción que lanza el reto, para que ya suene durante la terminal y siga mientras se muestran la introducción y las instrucciones. Al pulsar «Presiona para continuar», no reinicies la pista; mantenla en bucle hasta salir del reto.
 
 **Criterio de aceptación:** La música avanza antes de que aparezca la introducción, sigue avanzando al comenzar la trivia y se detiene al salir.
+
+## Prompt 13 — Barra de tiempo y avance automático
+
+**Objetivo:** Dar tensión visual a cada pregunta y mantener el ritmo sin pausas manuales.
+
+**Prompt formalizado:**
+
+> Sustituye el contador numérico por una barra de tiempo minimalista que se vacíe durante cada pregunta. Al responder o agotarse el tiempo, muestra el resultado con una segunda cuenta visual de 3 segundos y avanza automáticamente al terminar, sin pedir que se pulse «Siguiente pregunta». Conserva la opción de reparar si se agota la integridad virtual.
+
+**Criterio de aceptación:** La barra de pregunta refleja el tiempo disponible; el resultado permanece visible durante 3 segundos con su propia barra y luego avanza solo. No aparece el botón «Siguiente pregunta».

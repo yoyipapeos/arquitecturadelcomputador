@@ -779,9 +779,6 @@ function handleAppClick(event) {
         case 'virus-answer':
             answerVirusQuestion(Number(button.dataset.answer));
             break;
-        case 'virus-next':
-            nextVirusQuestion();
-            break;
     }
 }
 
@@ -1021,7 +1018,7 @@ function stopSnakeGame(gameId) {
     }
 }
 function renderVirusApp() {
-    return `<section class="virus-screen" id="virusExperience" hidden><div class="virus-heading"><span>☣️</span><div><span class="eyebrow">CIH · CHERNOBYL.EXE</span><h2>Trivia de supervivencia</h2></div></div><section class="virus-intro" id="virusIntro"><span class="eyebrow">14 PREGUNTAS · ¡A TODA VELOCIDAD!</span><h3>¡Tu PC está en juego!</h3><p>Si fallas, pierdes el PC… ¡el virtual, tranqui!</p><button class="retro-button" type="button" data-action="virus-continue">Presiona para continuar</button></section><div id="virusTrivia" hidden><div class="virus-question-meta"><span id="virusQuestionNumber">PREGUNTA 1 / 14</span><strong id="virusTimer">20 s</strong></div><div id="virusChallenge"></div><p id="virusAudioStatus" class="virus-audio-status" role="status" hidden></p><small class="virus-shortcut">SHIFT + X · SALIR DEL RETO</small></div></section>`;
+    return `<section class="virus-screen" id="virusExperience" hidden><div class="virus-heading"><span>☣️</span><div><span class="eyebrow">CIH · CHERNOBYL.EXE</span><h2>Trivia de supervivencia</h2></div></div><section class="virus-intro" id="virusIntro"><span class="eyebrow">14 PREGUNTAS · ¡A TODA VELOCIDAD!</span><h3>¡Tu PC está en juego!</h3><p>Si fallas, pierdes el PC… ¡el virtual, tranqui!</p><button class="retro-button" type="button" data-action="virus-continue">Presiona para continuar</button></section><div id="virusTrivia" hidden><div class="virus-question-meta"><span id="virusQuestionNumber">PREGUNTA 1 / 14</span><div class="virus-timebar" id="virusTimebar" role="progressbar" aria-label="Tiempo para responder" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="virusTimebarFill"></span></div></div><div id="virusChallenge"></div><p id="virusAudioStatus" class="virus-audio-status" role="status" hidden></p><small class="virus-shortcut">SHIFT + X · SALIR DEL RETO</small></div></section>`;
 }
 function startVirusSimulation() {
     stopVirusQuestionTimer();
@@ -1038,7 +1035,7 @@ function startVirusSimulation() {
         correct: 0,
         question: null,
         answered: false,
-        timedOut: false,
+        showingResult: false,
         questionNumber: 0,
         questionOrder
     };
@@ -1177,27 +1174,37 @@ function nextVirusQuestion() {
     virusState.questionNumber++;
     virusState.questionDuration = Math.max(6, 20 - (14 * (virusState.questionNumber - 1)) / 13);
     virusState.questionDeadline = Date.now() + virusState.questionDuration * 1000;
-    virusState.questionTimeRemaining = virusState.questionDuration;
     virusState.answered = false;
-    virusState.timedOut = false;
+    virusState.showingResult = false;
     renderVirusChallenge('¡Dale! El PC virtual cuenta contigo.');
+    updateVirusTimebar(1, false);
     virusQuestionTimer = window.setInterval(updateVirusQuestionTimer, 100);
     updateVirusQuestionTimer();
 }
 
 function updateVirusQuestionTimer() {
-    if (!virusState || virusState.answered) return;
+    if (!virusState) return;
+    if (virusState.showingResult) {
+        const remaining = Math.max(0, virusState.resultDeadline - Date.now());
+        updateVirusTimebar(remaining / 3000, true);
+        if (remaining > 0) return;
+
+        stopVirusQuestionTimer();
+        virusState.showingResult = false;
+        if (virusState.integrity <= 0) {
+            renderVirusChallenge('¡PC virtual congelado!');
+            return;
+        }
+        nextVirusQuestion();
+        return;
+    }
+
+    if (virusState.answered) return;
     const remaining = Math.max(0, virusState.questionDeadline - Date.now());
-    virusState.questionTimeRemaining = remaining / 1000;
-    const timerDisplay = appContent.querySelector('#virusTimer');
-    timerDisplay.textContent = `${Math.ceil(remaining / 1000)} s`;
-    timerDisplay.classList.toggle('is-urgent', remaining <= 5000);
+    updateVirusTimebar(remaining / (virusState.questionDuration * 1000), false);
     if (remaining > 0) return;
 
-    stopVirusQuestionTimer();
-    virusState.answered = true;
-    virusState.timedOut = true;
-    renderVirusChallenge('¡Tiempo! El PC virtual aguanta. ¡Sigue!', false);
+    showVirusResult('¡Tiempo! El PC virtual aguanta. ¡Sigue!');
 }
 
 function stopVirusQuestionTimer() {
@@ -1211,9 +1218,6 @@ function answerVirusQuestion(answerIndex) {
         updateVirusQuestionTimer();
         return;
     }
-    virusState.questionTimeRemaining = Math.max(0, (virusState.questionDeadline - Date.now()) / 1000);
-    stopVirusQuestionTimer();
-    virusState.answered = true;
     const correct = answerIndex === virusState.question.correct;
     const answerFeedback = correct
         ? `¡Bien! ${virusState.question.explanation}`
@@ -1222,15 +1226,35 @@ function answerVirusQuestion(answerIndex) {
         virusState.correct++;
         virusState.integrity = Math.min(100, virusState.integrity + 8);
         renderVirusDamage();
-        renderVirusChallenge(answerFeedback, true);
-        return;
+    } else {
+        virusState.integrity = Math.max(0, virusState.integrity - 25);
+        desktop.classList.add('is-virus-corrupted');
+        desktop.classList.toggle('is-virus-critical', virusState.integrity === 0);
+        renderVirusDamage();
     }
 
-    virusState.integrity = Math.max(0, virusState.integrity - 25);
-    desktop.classList.add('is-virus-corrupted');
-    desktop.classList.toggle('is-virus-critical', virusState.integrity === 0);
-    renderVirusDamage();
-    renderVirusChallenge(answerFeedback, false);
+    showVirusResult(answerFeedback);
+}
+
+function showVirusResult(feedback) {
+    stopVirusQuestionTimer();
+    virusState.answered = true;
+    virusState.showingResult = true;
+    virusState.resultDeadline = Date.now() + 3000;
+    renderVirusChallenge(feedback);
+    updateVirusTimebar(1, true);
+    virusQuestionTimer = window.setInterval(updateVirusQuestionTimer, 100);
+    updateVirusQuestionTimer();
+}
+
+function updateVirusTimebar(progress, isResult) {
+    const timebar = appContent.querySelector('#virusTimebar');
+    const fill = appContent.querySelector('#virusTimebarFill');
+    const percentage = Math.max(0, Math.min(1, progress)) * 100;
+    fill.style.width = `${percentage}%`;
+    timebar.setAttribute('aria-valuenow', String(Math.round(percentage)));
+    timebar.setAttribute('aria-label', isResult ? 'Tiempo para leer el resultado' : 'Tiempo para responder');
+    timebar.classList.toggle('is-urgent', percentage <= 25);
 }
 
 function renderVirusDamage() {
@@ -1239,25 +1263,17 @@ function renderVirusDamage() {
     icons.forEach((icon, index) => icon.classList.toggle('is-virus-damaged', index < damagedCount));
 }
 
-function renderVirusChallenge(feedback, wasCorrect) {
+function renderVirusChallenge(feedback) {
     const challenge = appContent.querySelector('#virusChallenge');
     appContent.querySelector('#virusQuestionNumber').textContent = `PREGUNTA ${Math.min(virusState.questionNumber, 14)} / 14`;
-    const timerDisplay = appContent.querySelector('#virusTimer');
-    timerDisplay.textContent = `${Math.ceil(virusState.questionTimeRemaining ?? virusState.questionDuration ?? 20)} s`;
-    timerDisplay.classList.toggle('is-urgent', (virusState.questionTimeRemaining ?? virusState.questionDuration) <= 5);
 
-    if (virusState.timedOut) {
-        challenge.innerHTML = `<p class="virus-feedback">${feedback}</p><button class="retro-button" type="button" data-action="virus-next">Siguiente pregunta</button>`;
+    if (virusState.showingResult) {
+        challenge.innerHTML = `<p class="virus-feedback" aria-live="polite">${feedback}</p>`;
         return;
     }
 
     if (virusState.integrity === 0) {
-        challenge.innerHTML = `<p class="virus-feedback">${feedback} ¡PC virtual congelado!</p><button class="retro-button" type="button" data-action="virus-restart">Reparar y reintentar</button>`;
-        return;
-    }
-
-    if (virusState.answered) {
-        challenge.innerHTML = `<p class="virus-feedback">${feedback}</p><button class="retro-button" type="button" data-action="virus-next">${wasCorrect ? 'Siguiente pregunta' : 'Intentar contenerlo'}</button>`;
+        challenge.innerHTML = `<p class="virus-feedback">${feedback}</p><button class="retro-button" type="button" data-action="virus-restart">Reparar y reintentar</button>`;
         return;
     }
 
