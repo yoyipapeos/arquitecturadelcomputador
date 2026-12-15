@@ -148,3 +148,13 @@ Se consolidaron las solicitudes relacionadas en cuatro prompts amplios para faci
 > Declara `assets/ago2.mp3` como pista de audio en `index.html` con una ruta relativa que también funcione bajo el subdirectorio de GitHub Pages. Inicia el audio en bucle al pulsar «Presiona para continuar» y detenlo al salir; informa si no puede cargarse. Haz más sencillas las primeras preguntas y aleatoriza las restantes. Reduce las explicaciones a frases muy cortas, juguetonas y centradas. Centra el título, preguntas, temporizador, respuestas, mensajes y botones de `NO ABRIR.exe`.
 
 **Criterio de aceptación:** El audio puede reproducirse al iniciar la trivia tanto en local como en Pages; las primeras preguntas son fáciles, las respuestas no interrumpen el ritmo y todos los elementos de la interfaz quedan centrados.
+
+## Prompt 12 — Iniciar música desde la introducción
+
+**Objetivo:** Evitar que la música empiece después de las instrucciones iniciales.
+
+**Prompt formalizado:**
+
+> Inicia la música al abrir `NO ABRIR.exe`, con la interacción que lanza el reto, para que ya suene durante la terminal y siga mientras se muestran la introducción y las instrucciones. Al pulsar «Presiona para continuar», no reinicies la pista; mantenla en bucle hasta salir del reto.
+
+**Criterio de aceptación:** La música avanza antes de que aparezca la introducción, sigue avanzando al comenzar la trivia y se detiene al salir.

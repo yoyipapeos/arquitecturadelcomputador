@@ -1025,6 +1025,7 @@ function renderVirusApp() {
 }
 function startVirusSimulation() {
     stopVirusQuestionTimer();
+    startVirusMusic();
     const openingQuestions = [1, 5, 6, 2];
     const remainingQuestions = virusQuestions.map((_, index) => index).filter((index) => !openingQuestions.includes(index));
     for (let index = remainingQuestions.length - 1; index > 0; index--) {
@@ -1074,16 +1075,26 @@ function beginVirusTrivia() {
     if (!virusState) return;
     appContent.querySelector('#virusIntro').hidden = true;
     appContent.querySelector('#virusTrivia').hidden = false;
+    nextVirusQuestion();
+}
+
+function startVirusMusic() {
+    if (!virusMusic.paused) return;
+    const audioStatus = desktop.querySelector('#virusAudioStatus');
+    if (audioStatus) {
+        audioStatus.textContent = '';
+        audioStatus.hidden = true;
+    }
     virusMusic.currentTime = 0;
     virusMusic.play().catch((error) => {
         if (error.name === 'AbortError') return;
         console.warn('No se pudo reproducir assets/ago2.mp3.', error);
-        const audioStatus = desktop.querySelector('#virusAudioStatus');
-        if (!audioStatus) return;
-        audioStatus.textContent = 'La música no cargó. Revisa assets/ago2.mp3.';
-        audioStatus.hidden = false;
+        const status = desktop.querySelector('#virusAudioStatus');
+        if (status) {
+            status.textContent = 'La música no cargó. Revisa assets/ago2.mp3.';
+            status.hidden = false;
+        }
     });
-    nextVirusQuestion();
 }
 
 function stopVirusMusic() {
