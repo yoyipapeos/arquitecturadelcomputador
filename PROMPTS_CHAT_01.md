@@ -218,3 +218,33 @@ Se consolidaron las solicitudes relacionadas en cuatro prompts amplios para faci
 > Conserva la partida de 20 preguntas y cuenta tanto una respuesta incorrecta como el vencimiento del tiempo como un strike. Al llegar a tres strikes antes de completar la trivia, detén la música y silencia todos los efectos de audio durante el final; daña visualmente solo tres iconos y muestra una secuencia intensa, rápida y temblorosa de terminales ficticias que termina en una pantalla negra. Si completa las 20 preguntas, felicita primero al jugador y luego muestra un terminal veloz con la broma «Te engañé» antes de llegar también a la pantalla negra. Deja los dos desenlaces diferenciados y localizados para poder extenderlos más adelante.
 
 **Criterio de seguridad y aceptación:** Los finales son únicamente efectos dentro de la página web: no borran archivos ni alteran ni bloquean el sistema real. `Shift+X` permite salir del simulador incluso desde la pantalla negra.
+
+## Prompt 19 — Exploración 3D de la habitación de reparación
+
+**Objetivo:** Convertir el apagado visual del equipo en una transición hacia una habitación retro explorable.
+
+**Prompt formalizado:**
+
+> Después del apagado virtual, mantén la pantalla negra brevemente y realiza una transición suave que se aleje desde el monitor apagado hacia la habitación retro, terminando en la silla y mirando de frente al monitor. Renderiza el espacio en un canvas WebGL con geometría 3D real y coordenadas consistentes: una computadora antigua —monitor CRT apagado y negro, torre, teclado y mouse—, muebles y decoración de época. El cuerpo, cuello y base del monitor deben conectarse sin intersecciones; teclado y mouse deben quedar completamente por encima de la mesa y dentro de su superficie. Muestra «Presiona ESPACIO para levantarte de la silla»; después habilita el movimiento continuo por la habitación con W, A, S y D, y la orientación con el mouse en ejes naturales. Permite usar Shift+H desde la pantalla inicial para saltar directamente a la transición 3D durante la depuración. Mantén la escena y el audio de fondo en silencio, añade controles táctiles básicos y permite abandonar la escena de forma segura.
+
+**Criterio de seguridad y aceptación:** La habitación es una escena local de la página; no usa cámara real, no requiere dependencias externas ni interactúa con el sistema operativo. Se accede a ella después del final negro y puede recorrerse por teclado o controles táctiles.
+
+## Prompt 20 — Sonido glitch del final de tres strikes
+
+**Objetivo:** Dar sonido al hackeo ficticio sin mantener música durante la escena de fallo.
+
+**Prompt formalizado:**
+
+> Al llegar a tres strikes, conserva silenciadas las pistas musicales y los efectos normales, pero reproduce pulsos breves y repetidos de sonido glitch mientras aparecen los terminales de fallo. Detén esos pulsos al llegar a la pantalla negra y mantén en silencio la habitación 3D posterior.
+
+**Criterio de aceptación:** El glitch solo se oye durante el final de fallo; el final de victoria y la habitación no inician ese sonido.
+
+## Prompt 21 — Inspección e interacción con el ordenador 3D
+
+**Objetivo:** Convertir el PC de la habitación en un objeto inspeccionable e interactivo.
+
+**Prompt formalizado:**
+
+> Oculta la guía WASD al primer movimiento. Permite mantener el botón derecho para bajar suavemente el punto de vista y revisar el equipo. Haz seleccionables por separado el CPU (torre) y el monitor: contornea solo el objeto apuntado y muestra su acción. Al interactuar con E, el monitor debe responder que ya está encendido; el CPU debe responder «Parece que algo está mal... Intenta hacer una revisión más detallada». El equipo está averiado, así que no debe encenderse ni cambiar su estado visual. Mejora la iluminación del entorno 3D con luz ambiental y tonos cálidos, conservando el estilo retro y los controles existentes.
+
+**Criterio de aceptación:** La ayuda desaparece al comenzar a moverse; la inspección con botón derecho se interpola; CPU y monitor se seleccionan por separado y muestran sus respuestas correspondientes sin alterar el estado de encendido.

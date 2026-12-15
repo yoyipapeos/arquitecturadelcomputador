@@ -11,6 +11,11 @@ const clock = document.getElementById('clock');
 const binaryWallpaper = document.getElementById('binaryWallpaper');
 const virusTransition = document.getElementById('virusTransition');
 const virusTransitionLog = document.getElementById('virusTransitionLog');
+const repairRoom = document.getElementById('repairRoom');
+const roomCanvas = document.getElementById('roomCanvas');
+const roomStandPrompt = document.getElementById('roomStandPrompt');
+const roomExplorePrompt = document.getElementById('roomExplorePrompt');
+const roomInteractionPrompt = document.getElementById('roomInteractionPrompt');
 
 const soundFiles = {
     startup: 'startup.mp3',
@@ -180,7 +185,47 @@ let binaryWallpaperTimer;
 let virusTransitionTimers = [];
 let virusQuestionTimer;
 let virusEndingTimer;
+let virusGlitchTimer = null;
+let roomAnimationFrame;
 let virusState;
+let repairRoomActive = false;
+let roomIsStanding = false;
+let roomPosition = { x: 0, z: 1.4 };
+let roomRenderer = null;
+let roomCameraPosition = { x: 0, y: 1.82, z: 1.4 };
+let roomIntroStarted = 0;
+let roomLastFrame = 0;
+let roomYaw = 0;
+let roomPitch = 0;
+let roomMousePitch = 0.16;
+let roomLookDown = false;
+let roomHasMoved = false;
+let roomSelectedTarget = null;
+let roomMessageTimer;
+const roomKeysDown = new Set();
+const ROOM_LAYOUT = Object.freeze({
+    deskTop: 1.74,
+    deskThickness: 0.18,
+    chairSeatCenter: 1.26,
+    seatedEyeHeight: 1.9,
+    standingEyeHeight: 2.2,
+    chairZ: 1.4,
+    chairBackZ: 1.97,
+    monitorZ: -3.7,
+    towerZ: -3.25,
+    cameraZ: 1.4,
+    cameraStartZ: -2.45,
+    deskFrontZ: -2,
+    cameraRadius: 0.32,
+    monitorBottomOffset: 0.52,
+    monitorHeight: 1.46,
+    towerHeight: 1.28,
+    monitorBaseZ: -3.7,
+    keyboardTop: 1.79,
+    keyboardZ: -2.65,
+    mouseTop: 1.75,
+    mouseZ: -2.55
+});
 const virusInertStates = new Map();
 const restoredBounds = new WeakMap();
 
@@ -506,6 +551,13 @@ function closeApp(appWindow) {
     if (appId === 'virus') {
         stopVirusTransition();
         window.clearTimeout(virusEndingTimer);
+        window.cancelAnimationFrame(roomAnimationFrame);
+        stopVirusGlitchSound();
+        roomKeysDown.clear();
+        if (document.pointerLockElement === roomCanvas) document.exitPointerLock();
+        repairRoom.hidden = true;
+        repairRoomActive = false;
+        roomIsStanding = false;
         stopVirusQuestionTimer();
         stopVirusMusic();
         setVirusInteractionLock(false);
@@ -686,6 +738,48 @@ document.addEventListener('click', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
+    if (event.shiftKey && event.key.toLowerCase() === 'h' && !powerScreen.hidden && !repairRoomActive) {
+        event.preventDefault();
+        powerScreen.hidden = true;
+        bootScreen.hidden = true;
+        desktop.hidden = true;
+        startRepairRoom();
+        return;
+    }
+
+    if (repairRoomActive) {
+        if (event.key === ' ') {
+            event.preventDefault();
+            if (!roomIsStanding) standUpInRoom();
+            return;
+        }
+        if (roomIsStanding) {
+            const key = event.key.toLowerCase();
+            if (['w', 'a', 's', 'd'].includes(key)) {
+                event.preventDefault();
+                roomKeysDown.add(key);
+                markRoomMovementStarted();
+                return;
+            }
+            if (key === 'e') {
+                event.preventDefault();
+                if (event.repeat) return;
+                interactWithRoomTarget();
+                return;
+            }
+        }
+        if (event.key === 'Escape' && document.pointerLockElement === roomCanvas) {
+            event.preventDefault();
+            document.exitPointerLock();
+            return;
+        }
+        if (event.key === 'Escape' || (event.shiftKey && event.key.toLowerCase() === 'x')) {
+            event.preventDefault();
+            leaveRepairRoom();
+        }
+        return;
+    }
+
     if (desktop.classList.contains('is-virus-running') || desktop.classList.contains('is-virus-transitioning')) {
         if (event.shiftKey && event.key.toLowerCase() === 'x') {
             event.preventDefault();
@@ -720,6 +814,51 @@ document.addEventListener('keydown', (event) => {
         closeStartMenu();
         closeApp(activeWindow);
     }
+});
+
+document.addEventListener('keyup', (event) => {
+    roomKeysDown.delete(event.key.toLowerCase());
+});
+
+window.addEventListener('blur', () => roomKeysDown.clear());
+
+roomCanvas.addEventListener('contextmenu', (event) => event.preventDefault());
+roomCanvas.addEventListener('pointerdown', (event) => {
+    if (!repairRoomActive || !roomIsStanding || event.button !== 2) return;
+    event.preventDefault();
+    roomLookDown = true;
+});
+window.addEventListener('pointerup', (event) => {
+    if (event.button === 2) roomLookDown = false;
+});
+
+document.addEventListener('mousemove', (event) => {
+    if (!repairRoomActive || !roomIsStanding || document.pointerLockElement !== roomCanvas) return;
+    roomYaw += event.movementX * 0.0022;
+    roomMousePitch = Math.max(-0.55, Math.min(0.55, roomMousePitch - event.movementY * 0.0022));
+});
+
+document.addEventListener('pointerlockchange', () => {
+    if (!repairRoomActive || !roomIsStanding) return;
+    if (roomHasMoved) return;
+    roomExplorePrompt.querySelector('p').textContent = document.pointerLockElement === roomCanvas
+        ? 'WASD · mouse para mirar · clic derecho para inspeccionar · E para interactuar · Esc libera el mouse'
+        : 'WASD · clic para mirar · clic derecho para inspeccionar · E para interactuar';
+});
+
+roomCanvas.addEventListener('click', () => {
+    if (!repairRoomActive || !roomIsStanding || document.pointerLockElement === roomCanvas) return;
+    const request = roomCanvas.requestPointerLock();
+    if (request && typeof request.catch === 'function') {
+        request.catch((error) => console.warn('No se pudo capturar el mouse para la cámara.', error));
+    }
+});
+
+document.querySelectorAll('[data-room-move]').forEach((button) => {
+    button.addEventListener('click', () => {
+        markRoomMovementStarted();
+        moveRepairRoom(button.dataset.roomMove);
+    });
 });
 
 document.getElementById('shutDownButton').addEventListener('click', () => {
@@ -1364,6 +1503,484 @@ function stopVirusMusic() {
     virusMusic.currentTime = 0;
 }
 
+function compileRoomShader(gl, type, source) {
+    const shader = gl.createShader(type);
+    if (!shader) throw new Error('No se pudo crear el shader de la habitación 3D.');
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        const message = gl.getShaderInfoLog(shader);
+        gl.deleteShader(shader);
+        throw new Error(`No se pudo compilar el shader de la habitación: ${message}`);
+    }
+    return shader;
+}
+
+function createRoomMatrix() {
+    return new Float32Array(16);
+}
+
+function multiplyRoomMatrices(a, b) {
+    const result = createRoomMatrix();
+    for (let column = 0; column < 4; column++) {
+        for (let row = 0; row < 4; row++) {
+            result[column * 4 + row] =
+                a[row] * b[column * 4] +
+                a[4 + row] * b[column * 4 + 1] +
+                a[8 + row] * b[column * 4 + 2] +
+                a[12 + row] * b[column * 4 + 3];
+        }
+    }
+    return result;
+}
+
+function createRoomPerspective(fov, aspect, near, far) {
+    const matrix = createRoomMatrix();
+    const scale = 1 / Math.tan(fov / 2);
+    matrix[0] = scale / aspect;
+    matrix[5] = scale;
+    matrix[10] = (far + near) / (near - far);
+    matrix[11] = -1;
+    matrix[14] = (2 * far * near) / (near - far);
+    return matrix;
+}
+
+function createRoomView(eye, target) {
+    const z = normalizeVector([eye.x - target.x, eye.y - target.y, eye.z - target.z]);
+    const x = normalizeVector(crossProduct([0, 1, 0], z));
+    const y = crossProduct(z, x);
+    const matrix = createRoomMatrix();
+    matrix[0] = x[0]; matrix[1] = y[0]; matrix[2] = z[0];
+    matrix[4] = x[1]; matrix[5] = y[1]; matrix[6] = z[1];
+    matrix[8] = x[2]; matrix[9] = y[2]; matrix[10] = z[2];
+    matrix[12] = -dotProduct(x, [eye.x, eye.y, eye.z]);
+    matrix[13] = -dotProduct(y, [eye.x, eye.y, eye.z]);
+    matrix[14] = -dotProduct(z, [eye.x, eye.y, eye.z]);
+    matrix[15] = 1;
+    return matrix;
+}
+
+function normalizeVector(vector) {
+    const length = Math.hypot(vector[0], vector[1], vector[2]) || 1;
+    return vector.map((value) => value / length);
+}
+
+function crossProduct(a, b) {
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+
+function dotProduct(a, b) {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+function intersectRoomBounds(origin, direction, bounds) {
+    let near = -Infinity;
+    let far = Infinity;
+    for (const axis of ['x', 'y', 'z']) {
+        if (Math.abs(direction[axis]) < 0.000001) {
+            if (origin[axis] < bounds.min[axis] || origin[axis] > bounds.max[axis]) return null;
+            continue;
+        }
+        const inverse = 1 / direction[axis];
+        let first = (bounds.min[axis] - origin[axis]) * inverse;
+        let second = (bounds.max[axis] - origin[axis]) * inverse;
+        if (first > second) [first, second] = [second, first];
+        near = Math.max(near, first);
+        far = Math.min(far, second);
+        if (far < near) return null;
+    }
+    return far < 0 ? null : Math.max(0, near);
+}
+
+function markRoomMovementStarted() {
+    if (roomHasMoved) return;
+    roomHasMoved = true;
+    roomExplorePrompt.hidden = true;
+}
+
+function updateRoomTarget(eye, direction) {
+    if (!roomIsStanding) {
+        roomSelectedTarget = null;
+        roomInteractionPrompt.hidden = true;
+        return;
+    }
+    const targets = [
+        {
+            id: 'monitor',
+            label: 'MONITOR',
+            bounds: { min: { x: -0.99, y: 2.24, z: -4.08 }, max: { x: 0.99, y: 3.76, z: -3.30 } }
+        },
+        {
+            id: 'cpu',
+            label: 'CPU',
+            bounds: { min: { x: 1.65, y: ROOM_LAYOUT.deskTop, z: -3.72 }, max: { x: 2.55, y: 3.04, z: -2.69 } }
+        }
+    ];
+    const hit = targets
+        .map((target) => ({ ...target, distance: intersectRoomBounds(eye, direction, target.bounds) }))
+        .filter((target) => target.distance !== null && target.distance <= 6)
+        .sort((a, b) => a.distance - b.distance)[0] || null;
+    roomSelectedTarget = hit ? hit.id : null;
+    roomInteractionPrompt.hidden = !hit;
+    if (!hit) {
+        window.clearTimeout(roomMessageTimer);
+        roomInteractionPrompt.dataset.messageUntil = '';
+    }
+    if (hit && roomInteractionPrompt.dataset.messageUntil !== 'active') {
+        roomInteractionPrompt.textContent = `E · Examinar ${hit.label}`;
+    }
+}
+
+function interactWithRoomTarget() {
+    if (!roomSelectedTarget) return;
+    const message = roomSelectedTarget === 'monitor'
+        ? 'El monitor ya está encendido.'
+        : 'Parece que algo está mal... Intenta hacer una revisión más detallada.';
+    roomInteractionPrompt.textContent = message;
+    roomInteractionPrompt.dataset.messageUntil = 'active';
+    window.clearTimeout(roomMessageTimer);
+    roomMessageTimer = window.setTimeout(() => {
+        roomInteractionPrompt.dataset.messageUntil = '';
+        if (roomSelectedTarget) {
+            roomInteractionPrompt.textContent = `E · Examinar ${roomSelectedTarget === 'monitor' ? 'MONITOR' : 'CPU'}`;
+        }
+    }, 2600);
+}
+
+function createRoomBoxVertices() {
+    const faces = [
+        { n: [0, 0, 1], v: [[-1,-1,1],[1,-1,1],[1,1,1],[-1,-1,1],[1,1,1],[-1,1,1]] },
+        { n: [0, 0,-1], v: [[1,-1,-1],[-1,-1,-1],[-1,1,-1],[1,-1,-1],[-1,1,-1],[1,1,-1]] },
+        { n: [1, 0, 0], v: [[1,-1,1],[1,-1,-1],[1,1,-1],[1,-1,1],[1,1,-1],[1,1,1]] },
+        { n: [-1,0, 0], v: [[-1,-1,-1],[-1,-1,1],[-1,1,1],[-1,-1,-1],[-1,1,1],[-1,1,-1]] },
+        { n: [0, 1, 0], v: [[-1,1,1],[1,1,1],[1,1,-1],[-1,1,1],[1,1,-1],[-1,1,-1]] },
+        { n: [0,-1, 0], v: [[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,-1],[1,-1,1],[-1,-1,1]] }
+    ];
+    const data = [];
+    faces.forEach(({ n, v }) => v.forEach((point) => data.push(...point, ...n)));
+    return new Float32Array(data);
+}
+
+function createRoomOutlineVertices() {
+    const corners = [
+        [-1,-1,-1], [1,-1,-1], [1,1,-1], [-1,1,-1],
+        [-1,-1,1], [1,-1,1], [1,1,1], [-1,1,1]
+    ];
+    const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+    return new Float32Array(edges.flatMap(([a,b]) => [...corners[a], ...corners[b]]));
+}
+
+function createRoomScene() {
+    const boxes = [];
+    const add = (x, y, z, width, height, depth, color, role = null) => boxes.push({ x, y, z, width, height, depth, color, role });
+    const wood = [0.35, 0.22, 0.13];
+    const trim = [0.56, 0.39, 0.23];
+    const beige = [0.66, 0.61, 0.48];
+
+    add(0, -0.15, -1.5, 12, 0.3, 15, [0.31, 0.23, 0.16]);
+    add(0, 4.2, -1.5, 12, 0.2, 15, [0.17, 0.17, 0.19]);
+    add(0, 2.1, -8.8, 12, 4.2, 0.25, [0.27, 0.25, 0.24]);
+    add(-6, 2.1, -1.5, 0.25, 4.2, 15, [0.22, 0.23, 0.25]);
+    add(6, 2.1, -1.5, 0.25, 4.2, 15, [0.24, 0.23, 0.22]);
+
+    add(-3.9, 2.6, -8.55, 2.2, 2.3, 0.12, [0.36, 0.43, 0.47]);
+    add(-3.9, 2.6, -8.43, 1.94, 2.04, 0.08, [0.28, 0.39, 0.48]);
+    add(-3.9, 2.6, -8.34, 0.09, 2.03, 0.08, trim);
+    add(-3.9, 2.6, -8.33, 1.94, 0.09, 0.08, trim);
+    add(0.9, 3.25, -8.5, 3.8, 0.13, 0.5, [0.39, 0.27, 0.16]);
+    [-0.5, 0.1, 0.8, 1.5, 2.1].forEach((x, index) => {
+        add(x, 3.65 + (index % 2) * 0.15, -8.48, 0.34, 0.75 + (index % 2) * 0.3, 0.22, [[0.38,0.3,0.22],[0.42,0.24,0.19],[0.29,0.35,0.27]][index % 3]);
+    });
+    add(-2.1, 2.75, -8.52, 0.9, 1.15, 0.12, [0.48, 0.27, 0.19]);
+    add(-2.1, 2.75, -8.42, 0.7, 0.94, 0.08, [0.78, 0.65, 0.42]);
+    add(3.9, 2.65, -8.48, 0.64, 0.64, 0.2, [0.65, 0.55, 0.35]);
+    add(3.9, 2.65, -8.35, 0.05, 0.48, 0.05, [0.21, 0.18, 0.15]);
+
+    add(0, ROOM_LAYOUT.deskTop - ROOM_LAYOUT.deskThickness / 2, -3.2, 5.2, ROOM_LAYOUT.deskThickness, 2.4, wood);
+    add(-2.2, 0.8, -3.2, 0.18, 1.55, 2.1, trim);
+    add(2.2, 0.8, -3.2, 0.18, 1.55, 2.1, trim);
+    add(0, 1.28, -2.05, 4.4, 0.76, 0.12, wood);
+    const monitorCenterY = ROOM_LAYOUT.deskTop + ROOM_LAYOUT.monitorBottomOffset + ROOM_LAYOUT.monitorHeight / 2;
+    const monitorBottomY = ROOM_LAYOUT.deskTop + ROOM_LAYOUT.monitorBottomOffset;
+    add(0, monitorCenterY, ROOM_LAYOUT.monitorZ, 1.95, ROOM_LAYOUT.monitorHeight, 0.65, beige);
+    add(0, monitorCenterY, -3.34, 1.54, 1.2, 0.06, [0.15, 0.16, 0.14]);
+    add(0, monitorCenterY, -3.299, 1.32, 1.02, 0.012, [0.008, 0.01, 0.009], 'monitor-screen');
+    add(0, (monitorBottomY + 1.84) / 2, ROOM_LAYOUT.monitorBaseZ, 0.42, monitorBottomY - 1.84, 0.1, beige);
+    add(0, 1.79, ROOM_LAYOUT.monitorBaseZ, 1.18, 0.1, 0.74, [0.49, 0.45, 0.35]);
+    add(-0.2, 1.82, ROOM_LAYOUT.monitorBaseZ, 0.12, 0.025, 0.11, [0.08, 0.07, 0.04], 'monitor-led');
+
+    add(2.1, ROOM_LAYOUT.deskTop + ROOM_LAYOUT.towerHeight / 2, ROOM_LAYOUT.towerZ, 0.85, ROOM_LAYOUT.towerHeight, 0.9, beige);
+    add(2.1, 2.39, -2.77, 0.62, 1.05, 0.08, [0.48, 0.44, 0.36]);
+    add(2.1, 2.69, -2.71, 0.5, 0.08, 0.035, [0.15, 0.14, 0.12]);
+    add(2.1, 2.48, -2.71, 0.5, 0.08, 0.035, [0.15, 0.14, 0.12]);
+    add(2.1, 1.99, -2.70, 0.12, 0.12, 0.04, [0.34, 0.32, 0.28]);
+    add(2.29, 2.0, -2.69, 0.04, 0.04, 0.035, [0.8, 0.56, 0.19]);
+
+    add(0, ROOM_LAYOUT.chairSeatCenter, ROOM_LAYOUT.chairZ, 1.1, 0.17, 0.9, [0.33, 0.34, 0.31]);
+    add(0, 1.98, ROOM_LAYOUT.chairBackZ, 0.76, 1.34, 0.18, [0.34, 0.35, 0.31]);
+    add(0, 0.67, ROOM_LAYOUT.chairZ, 0.1, 1.05, 0.1, [0.39, 0.38, 0.34]);
+    add(0, 0.18, ROOM_LAYOUT.chairZ, 1.12, 0.12, 0.92, [0.34, 0.35, 0.31]);
+    add(-4.3, 1.2, -3, 0.55, 1.4, 0.55, [0.42, 0.29, 0.2]);
+    add(-4.3, 1.93, -3, 0.9, 0.16, 0.9, trim);
+
+    add(-4.4, 0.38, -7.5, 0.85, 0.75, 0.75, [0.41, 0.27, 0.17]);
+    add(-4.4, 0.82, -7.5, 0.95, 0.12, 0.8, [0.52, 0.36, 0.21]);
+    add(-4.4, 1.28, -7.5, 0.9, 0.78, 0.72, [0.3, 0.39, 0.27]);
+    add(-4.55, 1.75, -7.5, 0.3, 0.85, 0.3, [0.25, 0.38, 0.23]);
+    add(-4.05, 1.76, -7.55, 0.32, 0.93, 0.3, [0.31, 0.44, 0.28]);
+    add(-4.3, 1.98, -7.5, 0.36, 0.9, 0.32, [0.27, 0.42, 0.25]);
+
+    add(0, ROOM_LAYOUT.keyboardTop - 0.025, ROOM_LAYOUT.keyboardZ - 0.18, 2.15, 0.05, 0.72, [0.46, 0.42, 0.34]);
+    for (let row = 0; row < 3; row++) {
+        for (let column = 0; column < 10; column++) {
+            add(-0.94 + column * 0.21, ROOM_LAYOUT.keyboardTop + 0.0175, ROOM_LAYOUT.keyboardZ - row * 0.18, 0.16, 0.035, 0.13, [0.66, 0.62, 0.51]);
+        }
+    }
+    add(0, ROOM_LAYOUT.keyboardTop + 0.0175, ROOM_LAYOUT.keyboardZ - 0.36, 0.62, 0.035, 0.13, [0.64, 0.58, 0.46]);
+    add(1.63, ROOM_LAYOUT.mouseTop + 0.08, ROOM_LAYOUT.mouseZ, 0.3, 0.16, 0.42, [0.61, 0.57, 0.47]);
+    add(1.63, ROOM_LAYOUT.mouseTop + 0.165, ROOM_LAYOUT.mouseZ - 0.015, 0.035, 0.01, 0.17, [0.34, 0.32, 0.28]);
+    return boxes;
+}
+
+function initializeRoomRenderer() {
+    if (roomRenderer) return;
+    const gl = roomCanvas.getContext('webgl', { alpha: false, antialias: true });
+    if (!gl) throw new Error('WebGL no está disponible para mostrar la habitación 3D.');
+    const vertexShader = compileRoomShader(gl, gl.VERTEX_SHADER, `
+        attribute vec3 aPosition;
+        attribute vec3 aNormal;
+        uniform mat4 uMVP;
+        varying vec3 vNormal;
+        void main() {
+            gl_Position = uMVP * vec4(aPosition, 1.0);
+            vNormal = aNormal;
+        }
+    `);
+    const fragmentShader = compileRoomShader(gl, gl.FRAGMENT_SHADER, `
+        precision mediump float;
+        uniform vec3 uColor;
+        varying vec3 vNormal;
+        void main() {
+            vec3 normal = normalize(vNormal);
+            float keyLight = max(dot(normal, normalize(vec3(-0.45, 0.82, 0.35))), 0.0);
+            float fillLight = max(dot(normal, normalize(vec3(0.7, 0.2, -0.5))), 0.0);
+            float warmBounce = max(normal.y, 0.0);
+            vec3 illumination = vec3(0.24) + vec3(0.58, 0.52, 0.42) * keyLight
+                + vec3(0.14, 0.18, 0.22) * fillLight + vec3(0.12, 0.075, 0.035) * warmBounce;
+            gl_FragColor = vec4(uColor * illumination, 1.0);
+        }
+    `);
+    const program = gl.createProgram();
+    if (!program) throw new Error('No se pudo crear el renderizador 3D.');
+    gl.attachShader(program, vertexShader);
+    gl.attachShader(program, fragmentShader);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        throw new Error(`No se pudo enlazar el renderizador 3D: ${gl.getProgramInfoLog(program)}`);
+    }
+    const buffer = gl.createBuffer();
+    if (!buffer) throw new Error('No se pudo crear la geometría 3D.');
+    const outlineBuffer = gl.createBuffer();
+    if (!outlineBuffer) throw new Error('No se pudo crear el contorno interactivo del PC.');
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, createRoomBoxVertices(), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, outlineBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, createRoomOutlineVertices(), gl.STATIC_DRAW);
+    roomRenderer = {
+        gl,
+        program,
+        buffer,
+        outlineBuffer,
+        position: gl.getAttribLocation(program, 'aPosition'),
+        normal: gl.getAttribLocation(program, 'aNormal'),
+        mvp: gl.getUniformLocation(program, 'uMVP'),
+        color: gl.getUniformLocation(program, 'uColor'),
+        boxes: createRoomScene()
+    };
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+}
+
+function renderRepairRoom(timestamp) {
+    if (!repairRoomActive || !roomRenderer) return;
+    const { gl, program, buffer } = roomRenderer;
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.75);
+    const width = Math.max(1, Math.floor(roomCanvas.clientWidth * pixelRatio));
+    const height = Math.max(1, Math.floor(roomCanvas.clientHeight * pixelRatio));
+    if (roomCanvas.width !== width || roomCanvas.height !== height) {
+        roomCanvas.width = width;
+        roomCanvas.height = height;
+    }
+    gl.viewport(0, 0, width, height);
+    gl.clearColor(0.035, 0.038, 0.045, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.enableVertexAttribArray(roomRenderer.position);
+    gl.enableVertexAttribArray(roomRenderer.normal);
+    gl.vertexAttribPointer(roomRenderer.position, 3, gl.FLOAT, false, 24, 0);
+    gl.vertexAttribPointer(roomRenderer.normal, 3, gl.FLOAT, false, 24, 12);
+
+    const delta = Math.min(0.05, Math.max(0, (timestamp - (roomLastFrame || timestamp)) / 1000));
+    roomLastFrame = timestamp;
+    const elapsed = timestamp - roomIntroStarted;
+    if (elapsed < 4200) {
+        const linear = Math.max(0, Math.min(1, elapsed / 4200));
+        const eased = 1 - Math.pow(1 - linear, 3);
+        roomCameraPosition.x = 0;
+        roomCameraPosition.z = ROOM_LAYOUT.cameraStartZ + (roomPosition.z - ROOM_LAYOUT.cameraStartZ) * eased;
+        if (eased < 0.24) {
+            roomCameraPosition.y = 2.15 + 0.45 * (1 - eased / 0.24);
+        } else {
+            const settle = (eased - 0.24) / 0.76;
+            const smoothSettle = settle * settle * (3 - 2 * settle);
+            roomCameraPosition.y = 2.15 + (ROOM_LAYOUT.seatedEyeHeight - 2.15) * smoothSettle;
+        }
+        roomPitch = 0.16 * eased;
+    } else {
+        const forward = Number(roomKeysDown.has('w')) - Number(roomKeysDown.has('s'));
+        const strafe = Number(roomKeysDown.has('d')) - Number(roomKeysDown.has('a'));
+        const magnitude = Math.hypot(forward, strafe) || 1;
+        const speed = 3.2 * delta / magnitude;
+        roomPosition.x += (Math.sin(roomYaw) * forward + Math.cos(roomYaw) * strafe) * speed;
+        roomPosition.z += (-Math.cos(roomYaw) * forward + Math.sin(roomYaw) * strafe) * speed;
+        roomPosition.x = Math.max(-4.4, Math.min(4.4, roomPosition.x));
+        roomPosition.z = Math.max(-4.4, Math.min(1.75, roomPosition.z));
+        if (Math.abs(roomPosition.x) < 2.9) {
+            roomPosition.z = Math.max(roomPosition.z, ROOM_LAYOUT.deskFrontZ + ROOM_LAYOUT.cameraRadius);
+        }
+        const smooth = 1 - Math.exp(-delta * 12);
+        roomCameraPosition.x += (roomPosition.x - roomCameraPosition.x) * smooth;
+        const baseEyeHeight = roomIsStanding ? ROOM_LAYOUT.standingEyeHeight : ROOM_LAYOUT.seatedEyeHeight;
+        const targetEyeHeight = baseEyeHeight - (roomLookDown ? 0.42 : 0);
+        roomCameraPosition.y += (targetEyeHeight - roomCameraPosition.y) * smooth;
+        roomCameraPosition.z += (roomPosition.z - roomCameraPosition.z) * smooth;
+    }
+    const desiredPitch = roomMousePitch;
+    roomPitch += (desiredPitch - roomPitch) * (1 - Math.exp(-delta * 10));
+    const eye = { x: roomCameraPosition.x, y: roomCameraPosition.y, z: roomCameraPosition.z };
+    const lookDistance = 1;
+    const target = {
+        x: eye.x + Math.sin(roomYaw) * Math.cos(roomPitch) * lookDistance,
+        y: eye.y + Math.sin(roomPitch) * lookDistance,
+        z: eye.z - Math.cos(roomYaw) * Math.cos(roomPitch) * lookDistance
+    };
+    const projection = createRoomPerspective(Math.PI / 3.2, width / height, 0.1, 60);
+    const view = createRoomView(eye, target);
+    const viewProjection = multiplyRoomMatrices(projection, view);
+    updateRoomTarget(eye, {
+        x: Math.sin(roomYaw) * Math.cos(roomPitch),
+        y: Math.sin(roomPitch),
+        z: -Math.cos(roomYaw) * Math.cos(roomPitch)
+    });
+
+    roomRenderer.boxes.forEach((box) => {
+        const model = createRoomMatrix();
+        model[0] = box.width / 2;
+        model[5] = box.height / 2;
+        model[10] = box.depth / 2;
+        model[12] = box.x;
+        model[13] = box.y;
+        model[14] = box.z;
+        model[15] = 1;
+        gl.uniformMatrix4fv(roomRenderer.mvp, false, multiplyRoomMatrices(viewProjection, model));
+        gl.uniform3fv(roomRenderer.color, box.color);
+        gl.drawArrays(gl.TRIANGLES, 0, 36);
+    });
+    if (roomSelectedTarget === 'cpu' || roomSelectedTarget === 'monitor') {
+        const bounds = roomSelectedTarget === 'cpu'
+            ? { min: { x: 1.62, y: 1.72, z: -3.76 }, max: { x: 2.58, y: 3.06, z: -2.65 } }
+            : { min: { x: -1.03, y: 2.22, z: -4.1 }, max: { x: 1.03, y: 3.78, z: -3.29 } };
+        const outline = createRoomMatrix();
+        outline[0] = (bounds.max.x - bounds.min.x) / 2;
+        outline[5] = (bounds.max.y - bounds.min.y) / 2;
+        outline[10] = (bounds.max.z - bounds.min.z) / 2;
+        outline[12] = (bounds.max.x + bounds.min.x) / 2;
+        outline[13] = (bounds.max.y + bounds.min.y) / 2;
+        outline[14] = (bounds.max.z + bounds.min.z) / 2;
+        outline[15] = 1;
+        gl.bindBuffer(gl.ARRAY_BUFFER, roomRenderer.outlineBuffer);
+        gl.vertexAttribPointer(roomRenderer.position, 3, gl.FLOAT, false, 12, 0);
+        gl.uniformMatrix4fv(roomRenderer.mvp, false, multiplyRoomMatrices(viewProjection, outline));
+        gl.uniform3fv(roomRenderer.color, [0.95, 0.78, 0.22]);
+        gl.lineWidth(3);
+        gl.drawArrays(gl.LINES, 0, 24);
+    }
+}
+
+function animateRepairRoom(timestamp) {
+    if (!repairRoomActive) return;
+    renderRepairRoom(timestamp);
+    roomAnimationFrame = window.requestAnimationFrame(animateRepairRoom);
+}
+
+function startRepairRoom() {
+    silenceVirusFailure();
+    repairRoom.hidden = false;
+    repairRoomActive = true;
+    roomIsStanding = false;
+    roomHasMoved = false;
+    roomSelectedTarget = null;
+    roomLookDown = false;
+    window.clearTimeout(roomMessageTimer);
+    roomInteractionPrompt.dataset.messageUntil = '';
+    roomInteractionPrompt.hidden = true;
+    roomMousePitch = 0.16;
+    roomKeysDown.clear();
+    roomInteractionPrompt.hidden = true;
+    roomPosition = { x: 0, z: ROOM_LAYOUT.cameraZ };
+    roomCameraPosition = { x: 0, y: ROOM_LAYOUT.seatedEyeHeight + 0.7, z: ROOM_LAYOUT.cameraStartZ };
+    roomYaw = 0;
+    roomPitch = 0;
+    roomLastFrame = 0;
+    roomIntroStarted = performance.now();
+    repairRoom.classList.remove('is-standing');
+    repairRoom.classList.remove('is-room-visible');
+    roomStandPrompt.hidden = false;
+    roomExplorePrompt.hidden = true;
+    try {
+        initializeRoomRenderer();
+    } catch (error) {
+        console.error('No se pudo iniciar el entorno 3D de reparación.', error);
+        roomStandPrompt.querySelector('h1').textContent = 'Este navegador no pudo iniciar WebGL. Puedes salir con Esc.';
+        return;
+    }
+    window.cancelAnimationFrame(roomAnimationFrame);
+    roomAnimationFrame = window.requestAnimationFrame(() => {
+        repairRoom.classList.add('is-room-visible');
+        animateRepairRoom(performance.now());
+    });
+}
+
+function standUpInRoom() {
+    if (!repairRoomActive || roomIsStanding) return;
+    roomIsStanding = true;
+    repairRoom.classList.add('is-standing');
+    roomStandPrompt.hidden = true;
+    roomExplorePrompt.hidden = false;
+    roomExplorePrompt.querySelector('p').textContent = 'WASD · clic para mirar · clic derecho para inspeccionar · E para interactuar';
+}
+
+function moveRepairRoom(direction) {
+    if (!repairRoomActive || !roomIsStanding) return;
+    const step = 0.38;
+    if (direction === 'left') roomPosition.x = Math.max(-4.4, roomPosition.x - step);
+    if (direction === 'right') roomPosition.x = Math.min(4.4, roomPosition.x + step);
+    if (direction === 'forward') roomPosition.z = Math.max(-4.4, roomPosition.z - step);
+    if (direction === 'back') roomPosition.z = Math.min(4.4, roomPosition.z + step);
+}
+
+function leaveRepairRoom() {
+    if (!repairRoomActive) return;
+    repairRoomActive = false;
+    repairRoom.hidden = true;
+    closeApp(desktop.querySelector('.app-window[data-app-window="virus"]'));
+    desktop.hidden = true;
+    powerScreen.hidden = false;
+    powerButton.disabled = false;
+    powerScreen.classList.remove('is-starting');
+}
+
 function silenceVirusFailure() {
     stopVirusMusic();
     blocksMusic.pause();
@@ -1373,6 +1990,43 @@ function silenceVirusFailure() {
             console.warn('No se pudo silenciar el audio alternativo.', error);
         });
     }
+}
+
+function playVirusGlitchPulse() {
+    if (!soundContext || soundContext.state === 'closed') {
+        const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextConstructor) return;
+        soundContext = new AudioContextConstructor();
+    }
+    if (soundContext.state === 'suspended') {
+        soundContext.resume().then(() => {
+            if (virusGlitchTimer !== null) playVirusGlitchPulse();
+        }).catch((error) => console.warn('No se pudo iniciar el audio glitch.', error));
+        return;
+    }
+    const now = soundContext.currentTime;
+    const oscillator = soundContext.createOscillator();
+    const gain = soundContext.createGain();
+    const filter = soundContext.createBiquadFilter();
+    oscillator.type = 'sawtooth';
+    oscillator.frequency.setValueAtTime(110 + Math.random() * 700, now);
+    oscillator.frequency.setValueAtTime(80 + Math.random() * 1000, now + 0.025);
+    filter.type = 'bandpass';
+    filter.frequency.value = 1200 + Math.random() * 2600;
+    filter.Q.value = 0.7;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.045, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+    oscillator.connect(filter);
+    filter.connect(gain);
+    gain.connect(soundContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.08);
+}
+
+function stopVirusGlitchSound() {
+    window.clearInterval(virusGlitchTimer);
+    virusGlitchTimer = null;
 }
 
 function startVirusTransition() {
@@ -1519,6 +2173,11 @@ function handleVirusGameOver() {
 function startVirusEnding(outcome) {
     window.clearTimeout(virusEndingTimer);
     if (outcome === 'failure') silenceVirusFailure();
+    stopVirusGlitchSound();
+    if (outcome === 'failure') {
+        virusGlitchTimer = window.setInterval(playVirusGlitchPulse, 300);
+        playVirusGlitchPulse();
+    }
     virusTransitionTimers.forEach((timer) => window.clearTimeout(timer));
     virusTransitionTimers = [];
     virusTransitionLog.replaceChildren();
@@ -1579,6 +2238,9 @@ function startVirusEnding(outcome) {
         desktop.classList.remove('is-virus-hacking');
         desktop.classList.add('is-virus-blackout');
         virusTransitionLog.replaceChildren();
+        stopVirusGlitchSound();
+        silenceVirusFailure();
+        virusEndingTimer = window.setTimeout(startRepairRoom, 1000);
     }, blackoutDelay);
 }
 

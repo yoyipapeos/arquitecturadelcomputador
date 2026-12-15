@@ -120,6 +120,30 @@
                 <div class="taskbar-tray"><span class="tray-indicator" aria-hidden="true">◉</span><time id="clock"></time></div>
             </footer>
         </section>
+
+        <section class="repair-room" id="repairRoom" aria-label="Habitación retro" hidden>
+            <canvas class="room-canvas" id="roomCanvas" aria-label="Entorno 3D de una habitación retro"></canvas>
+            <div class="room-hud">
+                <div class="room-prompt" id="roomStandPrompt" role="status">
+                    <span class="room-kicker">SISTEMA APAGADO · MODO REPARACIÓN</span>
+                    <h1>Presiona ESPACIO para levantarte de la silla</h1>
+                    <p>La habitación está en silencio. Tu viejo equipo espera.</p>
+                    <span class="room-keycap">ESPACIO</span>
+                </div>
+                <div class="room-explore-prompt" id="roomExplorePrompt" hidden>
+                    <span class="room-kicker">EXPLORACIÓN</span>
+                    <p>Muévete por la habitación</p>
+                    <div class="room-key-row"><span>W</span><span>A</span><span>S</span><span>D</span></div>
+                </div>
+                <div class="room-interaction-prompt" id="roomInteractionPrompt" role="status" hidden></div>
+            </div>
+            <div class="room-touch-controls" aria-label="Controles para explorar la habitación">
+                <button type="button" data-room-move="forward" aria-label="Avanzar">▲</button>
+                <button type="button" data-room-move="left" aria-label="Mover a la izquierda">◀</button>
+                <button type="button" data-room-move="back" aria-label="Retroceder">▼</button>
+                <button type="button" data-room-move="right" aria-label="Mover a la derecha">▶</button>
+            </div>
+        </section>
     </main>
     <audio id="virusMusic" hidden preload="none" loop aria-hidden="true">
         <source src="./assets/ago2.mp3?v=normalized-sounds" type="audio/mpeg">
