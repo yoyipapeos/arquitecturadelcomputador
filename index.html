@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#050608">
     <title>RetroOS</title>
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/style.css?v=repair-mission-1">
 </head>
 <body>
     <main>
@@ -123,6 +123,15 @@
 
         <section class="repair-room" id="repairRoom" aria-label="Habitación retro" hidden>
             <canvas class="room-canvas" id="roomCanvas" aria-label="Entorno 3D de una habitación retro"></canvas>
+            <div class="room-crosshair" aria-hidden="true"></div>
+            <div class="room-mission" id="roomMission" role="status">
+                <p>Un virus ha dañado el disco duro principal. El sistema operativo no puede arrancar. Busca un nuevo disco RetroOS e instálalo para recuperar el computador.</p>
+                <strong id="roomObjective"></strong>
+            </div>
+            <div class="room-object-label" id="roomDriveLabel" hidden>RetroOS</div>
+            <div class="room-object-label room-damaged-label" id="roomDamagedLabel" hidden>⚠ DISCO CORRUPTO</div>
+            <div class="room-held-drive" id="roomHeldDrive" hidden><span>RetroOS</span></div>
+            <div class="room-mission-message" id="roomMissionMessage" role="status" hidden></div>
             <div class="room-hud">
                 <div class="room-prompt" id="roomStandPrompt" role="status">
                     <span class="room-kicker">SISTEMA APAGADO · MODO REPARACIÓN</span>
@@ -148,6 +157,6 @@
     <audio id="virusMusic" hidden preload="none" loop aria-hidden="true">
         <source src="./assets/ago2.mp3?v=normalized-sounds" type="audio/mpeg">
     </audio>
-    <script src="js/script.js?v=normalized-sounds"></script>
+    <script src="js/script.js?v=repair-mission-1"></script>
 </body>
 </html>

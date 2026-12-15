@@ -248,3 +248,13 @@ Se consolidaron las solicitudes relacionadas en cuatro prompts amplios para faci
 > Oculta la guía WASD al primer movimiento. Permite mantener el botón derecho para bajar suavemente el punto de vista y revisar el equipo. Haz seleccionables por separado el CPU (torre) y el monitor: contornea solo el objeto apuntado y muestra su acción. Al interactuar con E, el monitor debe responder que ya está encendido; el CPU debe responder «Parece que algo está mal... Intenta hacer una revisión más detallada». El equipo está averiado, así que no debe encenderse ni cambiar su estado visual. Mejora la iluminación del entorno 3D con luz ambiental y tonos cálidos, conservando el estilo retro y los controles existentes.
 
 **Criterio de aceptación:** La ayuda desaparece al comenzar a moverse; la inspección con botón derecho se interpola; CPU y monitor se seleccionan por separado y muestran sus respuestas correspondientes sin alterar el estado de encendido.
+
+## Prompt 22 — Reparación del disco y recuperación de RetroOS
+
+**Objetivo:** Introducir una misión educativa de reparación sin dependencias ni inventario.
+
+**Prompt formalizado:**
+
+> Conserva la habitación y sus controles. Guía al jugador para examinar el gabinete, abrir su tapa, identificar el disco corrupto, recoger el repuesto RetroOS, instalarlo, cerrar el gabinete y encender el computador. Muestra el disco en la mano al recogerlo y sustituye visualmente el disco dañado al instalarlo. Reutiliza el arranque existente y mantén la misión limitada a la simulación web.
+
+**Criterio de aceptación:** Cada paso requiere el anterior, los objetivos se actualizan, los discos tienen etiquetas visibles y el botón de encendido inicia el arranque existente solo tras instalar el repuesto y cerrar la tapa.

@@ -16,6 +16,11 @@ const roomCanvas = document.getElementById('roomCanvas');
 const roomStandPrompt = document.getElementById('roomStandPrompt');
 const roomExplorePrompt = document.getElementById('roomExplorePrompt');
 const roomInteractionPrompt = document.getElementById('roomInteractionPrompt');
+const roomObjective = document.getElementById('roomObjective');
+const roomDriveLabel = document.getElementById('roomDriveLabel');
+const roomDamagedLabel = document.getElementById('roomDamagedLabel');
+const roomHeldDrive = document.getElementById('roomHeldDrive');
+const roomMissionMessage = document.getElementById('roomMissionMessage');
 
 const soundFiles = {
     startup: 'startup.mp3',
@@ -202,6 +207,9 @@ let roomLookDown = false;
 let roomHasMoved = false;
 let roomSelectedTarget = null;
 let roomMessageTimer;
+let roomMissionTimer;
+let roomMission = { caseOpen: false, hasRetroOSDrive: false, driveInstalled: false, systemRecovered: false };
+let roomCaseExamined = false;
 const roomKeysDown = new Set();
 const ROOM_LAYOUT = Object.freeze({
     deskTop: 1.74,
@@ -1616,37 +1624,122 @@ function updateRoomTarget(eye, direction) {
             bounds: { min: { x: 1.65, y: ROOM_LAYOUT.deskTop, z: -3.72 }, max: { x: 2.55, y: 3.04, z: -2.69 } }
         }
     ];
+    if (roomMission.caseOpen && !roomMission.hasRetroOSDrive && !roomMission.driveInstalled) {
+        targets.push({
+            id: 'drive', label: 'DISCO RetroOS',
+            bounds: { min: { x: -2.05, y: 1.73, z: -3.75 }, max: { x: -1.3, y: 2.12, z: -3.05 } }
+        });
+    }
+    if (roomMission.caseOpen && roomMission.hasRetroOSDrive) {
+        targets.unshift({
+            id: 'bay', label: 'Instalar Disco RetroOS',
+            bounds: { min: { x: 1.8, y: 2.3, z: -2.75 }, max: { x: 2.4, y: 2.72, z: -2.62 } }
+        });
+    }
+    if (!roomMission.caseOpen && roomMission.driveInstalled) {
+        targets.unshift({
+            id: 'power', label: 'Encender computador',
+            bounds: { min: { x: 2.01, y: 1.90, z: -2.75 }, max: { x: 2.19, y: 2.08, z: -2.64 } }
+        });
+    }
     const hit = targets
         .map((target) => ({ ...target, distance: intersectRoomBounds(eye, direction, target.bounds) }))
         .filter((target) => target.distance !== null && target.distance <= 6)
         .sort((a, b) => a.distance - b.distance)[0] || null;
+    const previousTarget = roomSelectedTarget;
     roomSelectedTarget = hit ? hit.id : null;
     roomInteractionPrompt.hidden = !hit;
-    if (!hit) {
+    if (previousTarget !== roomSelectedTarget) {
         window.clearTimeout(roomMessageTimer);
         roomInteractionPrompt.dataset.messageUntil = '';
     }
     if (hit && roomInteractionPrompt.dataset.messageUntil !== 'active') {
-        roomInteractionPrompt.textContent = `E · Examinar ${hit.label}`;
+        let action = `Examinar ${hit.label}`;
+        if (hit.id === 'drive') action = 'Recoger disco RetroOS';
+        if (hit.id === 'bay') action = 'Instalar Disco RetroOS';
+        if (hit.id === 'power') action = 'Encender computador';
+        if (hit.id === 'cpu' && roomCaseExamined) {
+            action = roomMission.caseOpen ? (roomMission.driveInstalled ? 'Cerrar gabinete' : 'Examinar gabinete') :
+                (roomMission.driveInstalled ? 'Examinar gabinete' : 'Abrir gabinete');
+        }
+        roomInteractionPrompt.textContent = `E · ${action}`;
     }
 }
 
 function interactWithRoomTarget() {
-    if (!roomSelectedTarget) return;
-    const message = roomSelectedTarget === 'monitor'
-        ? 'El monitor ya está encendido.'
-        : 'Parece que algo está mal... Intenta hacer una revisión más detallada.';
-    roomInteractionPrompt.textContent = message;
-    roomInteractionPrompt.dataset.messageUntil = 'active';
-    window.clearTimeout(roomMessageTimer);
-    roomMessageTimer = window.setTimeout(() => {
-        roomInteractionPrompt.dataset.messageUntil = '';
-        if (roomSelectedTarget) {
-            roomInteractionPrompt.textContent = `E · Examinar ${roomSelectedTarget === 'monitor' ? 'MONITOR' : 'CPU'}`;
+    if (!roomSelectedTarget || roomMission.systemRecovered) return;
+    let message;
+    if (roomSelectedTarget === 'monitor') {
+        message = 'El monitor ya está encendido.';
+    } else if (roomSelectedTarget === 'drive' && roomMission.caseOpen && !roomMission.driveInstalled) {
+        roomMission.hasRetroOSDrive = true;
+        roomHeldDrive.hidden = false;
+        message = 'Disco RetroOS recogido';
+    } else if (roomSelectedTarget === 'bay' && roomMission.caseOpen && roomMission.hasRetroOSDrive) {
+        roomMission.hasRetroOSDrive = false;
+        roomMission.driveInstalled = true;
+        roomHeldDrive.hidden = true;
+        message = 'Disco reemplazado correctamente';
+    } else if (roomSelectedTarget === 'power' && roomMission.driveInstalled && !roomMission.caseOpen) {
+        roomMission.systemRecovered = true;
+        message = 'Iniciando RetroOS...';
+        roomMissionTimer = window.setTimeout(() => {
+            leaveRepairRoom();
+            window.clearInterval(clockTimer);
+            isStarting = false;
+            startSystem();
+        }, 1200);
+    } else if (roomSelectedTarget === 'cpu') {
+        if (!roomCaseExamined) {
+            roomCaseExamined = true;
+            message = 'Parece que algo está mal... Intenta hacer una revisión más detallada.';
+        } else if (!roomMission.caseOpen && !roomMission.driveInstalled) {
+            roomMission.caseOpen = true;
+            message = 'DISCO CORRUPTO: busca el disco de reemplazo RetroOS.';
+        } else if (roomMission.caseOpen && roomMission.driveInstalled) {
+            roomMission.caseOpen = false;
+            message = 'Gabinete cerrado';
+        } else if (roomMission.caseOpen) {
+            message = roomMission.hasRetroOSDrive ? 'Apunta al disco corrupto para instalar el reemplazo.' : 'El disco está dañado. Busca el disco RetroOS.';
+        } else if (roomMission.driveInstalled) {
+            message = 'Apunta al botón de encendido del gabinete.';
         }
-    }, 2600);
+    }
+    if (!message) return;
+    updateRoomObjective();
+    roomMissionMessage.textContent = message;
+    roomMissionMessage.hidden = false;
+    window.clearTimeout(roomMessageTimer);
+    roomMessageTimer = window.setTimeout(() => { roomMissionMessage.hidden = true; }, 3500);
 }
 
+function updateRoomObjective() {
+    let objective = 'Examinar el gabinete';
+    if (roomCaseExamined) objective = 'Abrir el gabinete';
+    if (roomMission.caseOpen) objective = 'Buscar el disco RetroOS';
+    if (roomMission.hasRetroOSDrive) objective = 'Instalar el disco';
+    if (roomMission.driveInstalled) objective = roomMission.caseOpen ? 'Cerrar el gabinete' : 'Encender el computador';
+    if (roomMission.systemRecovered) objective = 'Iniciando RetroOS...';
+    roomObjective.textContent = `Objetivo: ${objective}`;
+}
+
+function positionRoomLabel(element, position, matrix, visible) {
+    if (!visible) {
+        element.hidden = true;
+        return;
+    }
+    const { x, y, z } = position;
+    const w = matrix[3] * x + matrix[7] * y + matrix[11] * z + matrix[15];
+    if (w <= 0) {
+        element.hidden = true;
+        return;
+    }
+    const horizontal = (matrix[0] * x + matrix[4] * y + matrix[8] * z + matrix[12]) / w;
+    const vertical = (matrix[1] * x + matrix[5] * y + matrix[9] * z + matrix[13]) / w;
+    element.hidden = Math.abs(horizontal) > 1 || Math.abs(vertical) > 1;
+    element.style.left = `${(horizontal + 1) * 50}%`;
+    element.style.top = `${(1 - vertical) * 50}%`;
+}
 function createRoomBoxVertices() {
     const faces = [
         { n: [0, 0, 1], v: [[-1,-1,1],[1,-1,1],[1,1,1],[-1,-1,1],[1,1,1],[-1,1,1]] },
@@ -1709,12 +1802,26 @@ function createRoomScene() {
     add(0, 1.79, ROOM_LAYOUT.monitorBaseZ, 1.18, 0.1, 0.74, [0.49, 0.45, 0.35]);
     add(-0.2, 1.82, ROOM_LAYOUT.monitorBaseZ, 0.12, 0.025, 0.11, [0.08, 0.07, 0.04], 'monitor-led');
 
-    add(2.1, ROOM_LAYOUT.deskTop + ROOM_LAYOUT.towerHeight / 2, ROOM_LAYOUT.towerZ, 0.85, ROOM_LAYOUT.towerHeight, 0.9, beige);
-    add(2.1, 2.39, -2.77, 0.62, 1.05, 0.08, [0.48, 0.44, 0.36]);
-    add(2.1, 2.69, -2.71, 0.5, 0.08, 0.035, [0.15, 0.14, 0.12]);
-    add(2.1, 2.48, -2.71, 0.5, 0.08, 0.035, [0.15, 0.14, 0.12]);
-    add(2.1, 1.99, -2.70, 0.12, 0.12, 0.04, [0.34, 0.32, 0.28]);
-    add(2.29, 2.0, -2.69, 0.04, 0.04, 0.035, [0.8, 0.56, 0.19]);
+    add(2.1, 2.38, -3.68, 0.85, 1.28, 0.05, beige);
+    add(1.7, 2.38, -3.25, 0.05, 1.28, 0.9, beige);
+    add(2.5, 2.38, -3.25, 0.05, 1.28, 0.9, beige);
+    add(2.1, 3.0, -3.25, 0.85, 0.05, 0.9, beige);
+    add(2.1, 1.77, -3.25, 0.85, 0.05, 0.9, beige);
+    add(2.1, 2.4, -3.62, 0.65, 1.0, 0.05, [0.16, 0.35, 0.25]);
+    add(2.1, 2.5, -3.20, 0.52, 0.3, 0.24, [0.22, 0.22, 0.21], 'damaged-drive');
+    add(2.1, 2.5, -3.065, 0.06, 0.18, 0.02, [0.95, 0.12, 0.08], 'damaged-drive');
+    add(2.1, 2.5, -3.052, 0.18, 0.045, 0.02, [0.95, 0.12, 0.08], 'damaged-drive');
+    add(2.1, 2.5, -3.20, 0.52, 0.3, 0.24, [0.68, 0.71, 0.64], 'installed-drive');
+    add(2.1, 2.5, -3.065, 0.34, 0.08, 0.02, [0.18, 0.8, 0.36], 'installed-drive');
+    add(2.1, 2.38, -2.79, 0.85, 1.28, 0.08, beige, 'case-cover');
+    add(2.1, 2.39, -2.74, 0.62, 1.05, 0.03, [0.48, 0.44, 0.36], 'case-cover');
+    add(2.1, 2.69, -2.71, 0.5, 0.08, 0.035, [0.15, 0.14, 0.12], 'case-cover');
+    add(2.1, 2.48, -2.71, 0.5, 0.08, 0.035, [0.15, 0.14, 0.12], 'case-cover');
+    add(2.1, 1.99, -2.70, 0.12, 0.12, 0.04, [0.34, 0.32, 0.28], 'case-cover');
+    add(2.29, 2.0, -2.69, 0.04, 0.04, 0.035, [0.8, 0.56, 0.19], 'case-cover');
+
+    add(-1.68, 1.82, -3.4, 0.62, 0.16, 0.5, [0.72, 0.75, 0.68], 'replacement-drive');
+    add(-1.68, 1.91, -3.4, 0.44, 0.025, 0.32, [0.15, 0.7, 0.31], 'replacement-drive');
 
     add(0, ROOM_LAYOUT.chairSeatCenter, ROOM_LAYOUT.chairZ, 1.1, 0.17, 0.9, [0.33, 0.34, 0.31]);
     add(0, 1.98, ROOM_LAYOUT.chairBackZ, 0.76, 1.34, 0.18, [0.34, 0.35, 0.31]);
@@ -1868,6 +1975,10 @@ function renderRepairRoom(timestamp) {
     const projection = createRoomPerspective(Math.PI / 3.2, width / height, 0.1, 60);
     const view = createRoomView(eye, target);
     const viewProjection = multiplyRoomMatrices(projection, view);
+    positionRoomLabel(roomDriveLabel, { x: -1.68, y: 2.12, z: -3.4 }, viewProjection,
+        !roomMission.hasRetroOSDrive && !roomMission.driveInstalled);
+    positionRoomLabel(roomDamagedLabel, { x: 2.1, y: 2.72, z: -3.04 }, viewProjection,
+        roomMission.caseOpen && !roomMission.driveInstalled);
     updateRoomTarget(eye, {
         x: Math.sin(roomYaw) * Math.cos(roomPitch),
         y: Math.sin(roomPitch),
@@ -1875,6 +1986,10 @@ function renderRepairRoom(timestamp) {
     });
 
     roomRenderer.boxes.forEach((box) => {
+        if (box.role === 'case-cover' && roomMission.caseOpen) return;
+        if (box.role === 'damaged-drive' && (!roomMission.caseOpen || roomMission.driveInstalled)) return;
+        if (box.role === 'installed-drive' && (!roomMission.caseOpen || !roomMission.driveInstalled)) return;
+        if (box.role === 'replacement-drive' && (roomMission.hasRetroOSDrive || roomMission.driveInstalled)) return;
         const model = createRoomMatrix();
         model[0] = box.width / 2;
         model[5] = box.height / 2;
@@ -1887,10 +2002,15 @@ function renderRepairRoom(timestamp) {
         gl.uniform3fv(roomRenderer.color, box.color);
         gl.drawArrays(gl.TRIANGLES, 0, 36);
     });
-    if (roomSelectedTarget === 'cpu' || roomSelectedTarget === 'monitor') {
-        const bounds = roomSelectedTarget === 'cpu'
-            ? { min: { x: 1.62, y: 1.72, z: -3.76 }, max: { x: 2.58, y: 3.06, z: -2.65 } }
-            : { min: { x: -1.03, y: 2.22, z: -4.1 }, max: { x: 1.03, y: 3.78, z: -3.29 } };
+    if (roomSelectedTarget) {
+        const boundsByTarget = {
+            cpu: { min: { x: 1.62, y: 1.72, z: -3.76 }, max: { x: 2.58, y: 3.06, z: -2.65 } },
+            monitor: { min: { x: -1.03, y: 2.22, z: -4.1 }, max: { x: 1.03, y: 3.78, z: -3.29 } },
+            drive: { min: { x: -2.02, y: 1.72, z: -3.68 }, max: { x: -1.34, y: 1.97, z: -3.12 } },
+            bay: { min: { x: 1.79, y: 2.32, z: -3.36 }, max: { x: 2.41, y: 2.68, z: -2.98 } },
+            power: { min: { x: 2.0, y: 1.89, z: -2.75 }, max: { x: 2.2, y: 2.09, z: -2.63 } }
+        };
+        const bounds = boundsByTarget[roomSelectedTarget];
         const outline = createRoomMatrix();
         outline[0] = (bounds.max.x - bounds.min.x) / 2;
         outline[5] = (bounds.max.y - bounds.min.y) / 2;
@@ -1916,6 +2036,12 @@ function animateRepairRoom(timestamp) {
 
 function startRepairRoom() {
     silenceVirusFailure();
+    window.clearTimeout(roomMissionTimer);
+    roomMission = { caseOpen: false, hasRetroOSDrive: false, driveInstalled: false, systemRecovered: false };
+    roomCaseExamined = false;
+    roomHeldDrive.hidden = true;
+    roomMissionMessage.hidden = true;
+    updateRoomObjective();
     repairRoom.hidden = false;
     repairRoomActive = true;
     roomIsStanding = false;
@@ -1973,6 +2099,12 @@ function moveRepairRoom(direction) {
 function leaveRepairRoom() {
     if (!repairRoomActive) return;
     repairRoomActive = false;
+    window.clearTimeout(roomMissionTimer);
+    window.clearTimeout(roomMessageTimer);
+    window.cancelAnimationFrame(roomAnimationFrame);
+    roomKeysDown.clear();
+    roomLookDown = false;
+    if (document.pointerLockElement === roomCanvas) document.exitPointerLock();
     repairRoom.hidden = true;
     closeApp(desktop.querySelector('.app-window[data-app-window="virus"]'));
     desktop.hidden = true;

@@ -2051,6 +2051,82 @@ button {
     transition: opacity 4.2s cubic-bezier(.2,.72,.24,1);
 }
 
+.room-mission,
+.room-mission-message {
+    position: absolute;
+    z-index: 14;
+    padding: 12px 16px;
+    color: #eee3c5;
+    border: 1px solid #aa9564;
+    background: #141412e8;
+    font: 13px/1.45 Tahoma, sans-serif;
+}
+
+.room-mission {
+    top: 16px;
+    left: 16px;
+    width: min(390px, calc(100% - 32px));
+    pointer-events: none;
+}
+
+.room-mission p { margin: 0 0 8px; }
+.room-mission strong { color: #b7ee94; }
+.room-mission-message {
+    bottom: 25%;
+    left: 50%;
+    max-width: min(480px, 90%);
+    text-align: center;
+    transform: translateX(-50%);
+}
+
+.room-object-label {
+    position: absolute;
+    z-index: 11;
+    padding: 3px 7px;
+    color: #d7ffe0;
+    border: 1px solid #72d48c;
+    background: #102719e8;
+    font: bold 12px "Courier New", monospace;
+    pointer-events: none;
+    transform: translate(-50%, -100%);
+}
+
+.room-crosshair {
+    position: absolute;
+    z-index: 13;
+    top: 50%;
+    left: 50%;
+    display: none;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #f5edcb;
+    box-shadow: 0 0 3px #000;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.repair-room.is-standing .room-crosshair { display: block; }
+
+.room-damaged-label { color: #ffb1a6; border-color: #e56c5e; background: #2b1111e8; }
+.room-held-drive {
+    position: absolute;
+    z-index: 12;
+    right: 7%;
+    bottom: 8%;
+    display: grid;
+    width: clamp(100px, 15vw, 190px);
+    height: clamp(72px, 11vw, 125px);
+    place-items: center;
+    border: 7px ridge #aeb8a9;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #d5dacd, #7d8c7d);
+    box-shadow: 0 10px 24px #000b;
+    transform: rotate(-8deg);
+    pointer-events: none;
+}
+.room-held-drive span { padding: 7px; color: #d7ffe0; background: #236839; font: bold 14px "Courier New", monospace; }
+
 .repair-room.is-room-visible .room-canvas { opacity: 1; }
 
 .room-camera {
