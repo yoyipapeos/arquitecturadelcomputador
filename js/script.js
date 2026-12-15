@@ -43,7 +43,11 @@ const fallbackTones = {
 const soundPlayers = new Map();
 const reportedSoundErrors = new Set();
 const virusMusic = document.getElementById('virusMusic');
-virusMusic.volume = 0.5;
+virusMusic.volume = 0.65;
+const blocksMusic = new Audio(new URL('assets/teto.mp3?v=falling-blocks-1', document.baseURI).href);
+blocksMusic.loop = true;
+blocksMusic.preload = 'none';
+blocksMusic.volume = 0.65;
 let soundContext = null;
 
 const appNames = {
@@ -55,7 +59,8 @@ const appNames = {
     systems: '💻 6 · Dentro del SO',
     mines: '💣 7 · Buscaminas',
     pacman: '🐍 8 · Snake',
-    virus: '☣️ 9 · NO ABRIR.exe'
+    blocks: '🧱 9 · Bloques en caída',
+    virus: '☣️ 10 · NO ABRIR.exe'
 };
 
 const taskbarLabels = {
@@ -67,6 +72,7 @@ const taskbarLabels = {
     systems: 'SO',
     mines: 'Minas',
     pacman: 'Snake',
+    blocks: 'Bloques',
     virus: 'NO ABRIR.exe'
 };
 
@@ -79,11 +85,22 @@ const appIcons = {
     systems: '💻',
     mines: '💣',
     pacman: '🐍',
+    blocks: '🧱',
     virus: '☣️'
 };
 
 const mineGames = new Map();
 const pacmanGames = new Map();
+const fallingBlockGames = new Map();
+const fallingBlockShapes = [
+    { color: 'violet', cells: [[0, 0], [1, 0], [2, 0], [1, 1]] },
+    { color: 'aqua', cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
+    { color: 'coral', cells: [[0, 0], [0, 1], [1, 1], [2, 1]] },
+    { color: 'gold', cells: [[2, 0], [0, 1], [1, 1], [2, 1]] },
+    { color: 'mint', cells: [[1, 0], [2, 0], [0, 1], [1, 1]] },
+    { color: 'blue', cells: [[0, 0], [1, 0], [1, 1], [2, 1]] },
+    { color: 'pink', cells: [[0, 0], [1, 0], [2, 0], [0, 1]] }
+];
 const virusQuestions = [
     { pillar: 'Pilar 1 · Arquitecturas', question: '¿Qué arquitectura comparte el bus para instrucciones y datos?', answers: ['Harvard', 'Von Neumann', 'Pipeline'], correct: 1, explanation: '¡Von Neumann comparte la ruta!' },
     { pillar: 'Pilar 2 · Sistemas numéricos', question: '¿Cuántos bits hay en un byte?', answers: ['4', '8', '16'], correct: 1, explanation: '¡Ocho bits: byte superado!' },
@@ -98,8 +115,16 @@ const virusQuestions = [
     { pillar: 'Pilar 4 · Memoria', question: '¿Qué memoria suele estar más cerca de la CPU y ser más rápida?', answers: ['Caché', 'Disco duro', 'Memoria USB'], correct: 0, explanation: '¡La caché vive cerquita de la CPU!' },
     { pillar: 'Pilar 5 · Respaldo', question: '¿Para qué sirve comparar checksums de un respaldo?', answers: ['Detectar cambios o corrupción', 'Aumentar su capacidad', 'Acelerar el procesador'], correct: 0, explanation: '¡El checksum detecta cambios!' },
     { pillar: 'Pilar 6 · Sistemas operativos', question: '¿Qué componente del sistema operativo gestiona recursos centrales?', answers: ['Kernel', 'Papelera', 'Explorador de archivos'], correct: 0, explanation: '¡El kernel organiza los recursos!' },
-    { pillar: 'Pilar 3 · Buses', question: 'Si el bus transporta más bits por ciclo, ¿qué puede aumentar?', answers: ['El ancho de banda potencial', 'La capacidad del SSD', 'La frecuencia del monitor'], correct: 0, explanation: '¡Más bits, más datos por viaje!' }
+    { pillar: 'Pilar 3 · Buses', question: 'Si el bus transporta más bits por ciclo, ¿qué puede aumentar?', answers: ['El ancho de banda potencial', 'La capacidad del SSD', 'La frecuencia del monitor'], correct: 0, explanation: '¡Más bits, más datos por viaje!' },
+    { pillar: 'Pilar 1 · Arquitecturas', question: '¿Qué componente coordina la ejecución de instrucciones dentro de la CPU?', answers: ['Unidad de Control', 'Caché L1', 'Disco SSD'], correct: 0, explanation: '¡La Unidad de Control coordina el trabajo!' },
+    { pillar: 'Pilar 2 · Sistemas numéricos', question: '¿Cuál es el valor decimal del número binario 1010?', answers: ['8', '10', '12'], correct: 1, explanation: '¡1010 en binario vale diez!' },
+    { pillar: 'Pilar 3 · Hardware', question: '¿Qué tipo de memoria pierde su contenido al apagar el equipo?', answers: ['RAM', 'SSD', 'ROM'], correct: 0, explanation: '¡La RAM es volátil!' },
+    { pillar: 'Pilar 4 · CPU', question: '¿En qué unidad se expresa la frecuencia del reloj de la CPU?', answers: ['Bytes', 'Hertz', 'Voltios'], correct: 1, explanation: '¡El reloj se mide en hertz!' },
+    { pillar: 'Pilar 5 · Respaldo', question: '¿Qué tipo de respaldo copia todos los archivos seleccionados?', answers: ['Incremental', 'Diferencial', 'Completo'], correct: 2, explanation: '¡El respaldo completo incluye todo lo seleccionado!' },
+    { pillar: 'Pilar 6 · Sistemas operativos', question: '¿Qué función decide qué proceso usa la CPU y cuándo?', answers: ['Planificación de procesos', 'Desfragmentación', 'Compresión de archivos'], correct: 0, explanation: '¡El planificador reparte el tiempo de CPU!' }
 ];
+const VIRUS_QUESTION_COUNT = virusQuestions.length;
+const VIRUS_MAX_STRIKES = 3;
 const generations = [
     { year: '1940–1956', name: 'Primera generación', tech: 'Válvulas de vacío', memory: 'Tambores magnéticos y tarjetas perforadas', software: 'Lenguaje máquina; equipos enormes y especializados', emoji: '💡' },
     { year: '1956–1963', name: 'Segunda generación', tech: 'Transistores', memory: 'Núcleos magnéticos', software: 'Ensamblador y primeros lenguajes de alto nivel', emoji: '📻' },
@@ -120,25 +145,25 @@ const diagnosisCases = {
         title: 'El equipo enciende, pero no completa el POST.',
         answers: ['Instalar más espacio en disco', 'Comprobar alimentación, RAM y códigos/beeps de POST', 'Cambiar el fondo de pantalla'],
         correct: 1,
-        explanation: 'El POST comprueba componentes esenciales antes de cargar el SO. Empieza por alimentación y memoria; los códigos del firmware ayudan a aislar el componente.'
+        explanation: 'El POST revisa el equipo antes de cargar el SO. Comprueba alimentación y RAM; los códigos o beeps orientan el diagnóstico.'
     },
     ssd: {
         title: 'Un SSD desgastado pierde fiabilidad tras muchas escrituras.',
         answers: ['Desactivar el wear leveling', 'Revisar salud y respaldar; reemplazar la unidad degradada', 'Desfragmentarlo cada hora'],
         correct: 1,
-        explanation: 'El wear leveling distribuye escrituras entre celdas NAND. Si la unidad está degradada, prioriza respaldar y sustituirla; desfragmentar no recupera celdas.'
+        explanation: 'Wear leveling reparte escrituras entre celdas. Si el SSD se degrada, respalda los datos y reemplázalo; desfragmentar no lo repara.'
     },
     bus: {
         title: 'CPU y periféricos esperan durante transferencias por un bus compartido.',
         answers: ['Reducir la resolución del monitor', 'Revisar contención, ancho/frecuencia del bus y rutas de E/S', 'Cambiar el formato del disco'],
         correct: 1,
-        explanation: 'Un bus compartido puede serializar solicitudes. Analiza su ancho de banda y la contención; buses dedicados o más capacidad de transferencia pueden aliviarla.'
+        explanation: 'Un bus compartido puede hacer que las solicitudes esperen. Revisa su ancho de banda y la contención antes de cambiar hardware.'
     },
     memory: {
         title: 'Una estación de render tarda; la RAM está en single channel y casi llena.',
         answers: ['Añadir RAM compatible en dual channel y verificar capacidad', 'Cambiar a una fuente de más vatios sin revisar', 'Desactivar la memoria virtual'],
         correct: 0,
-        explanation: 'La capacidad insuficiente provoca paginación y un solo canal reduce el ancho de banda disponible. Amplía con módulos compatibles en canales emparejados.'
+        explanation: 'Poca RAM provoca paginación y single channel reduce el ancho de banda. Amplía con módulos compatibles y emparejados.'
     }
 };
 
@@ -154,6 +179,7 @@ let clockTimer;
 let binaryWallpaperTimer;
 let virusTransitionTimers = [];
 let virusQuestionTimer;
+let virusEndingTimer;
 let virusState;
 const virusInertStates = new Map();
 const restoredBounds = new WeakMap();
@@ -164,9 +190,11 @@ function playSound(name) {
 
     let player = soundPlayers.get(name);
     if (!player) {
-        player = new Audio(new URL(`assets/${encodeURI(file)}`, document.baseURI).href);
+        const audioUrl = new URL(`assets/${encodeURI(file)}`, document.baseURI);
+        audioUrl.searchParams.set('v', 'normalized-sounds');
+        player = new Audio(audioUrl.href);
         player.preload = 'auto';
-        player.volume = 0.35;
+        player.volume = 0.85;
         soundPlayers.set(name, player);
     }
 
@@ -223,7 +251,7 @@ function playFallbackSound(name) {
             oscillator.type = 'sine';
             oscillator.frequency.setValueAtTime(frequency, startAt);
             gain.gain.setValueAtTime(0.0001, startAt);
-            gain.gain.exponentialRampToValueAtTime(0.1, startAt + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.2, startAt + 0.01);
             gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
             oscillator.connect(gain);
             gain.connect(soundContext.destination);
@@ -325,6 +353,7 @@ function initializeApp(appId) {
     if (appId === 'systems') updateOsRecommendation();
     if (appId === 'mines') initMinesGame();
     if (appId === 'pacman') initPacmanGame();
+    if (appId === 'blocks') initFallingBlocksGame();
     if (appId === 'virus') startVirusSimulation();
 }
 
@@ -404,6 +433,10 @@ function activateWindow(appWindow) {
         button.classList.toggle('is-active', isActive);
         button.setAttribute('aria-pressed', String(isActive));
     });
+    if (appWindow.dataset.appWindow === 'blocks') {
+        startFallingBlocksLoop(appWindow.dataset.appWindow);
+        startBlocksMusic();
+    }
 }
 
 function minimizeWindow(appWindow) {
@@ -472,14 +505,19 @@ function closeApp(appWindow) {
     const appId = appWindow.dataset.appWindow;
     if (appId === 'virus') {
         stopVirusTransition();
+        window.clearTimeout(virusEndingTimer);
         stopVirusQuestionTimer();
         stopVirusMusic();
         setVirusInteractionLock(false);
         stopBinaryWallpaper();
-        desktop.classList.remove('is-virus-running', 'is-virus-transitioning', 'is-virus-entering', 'is-virus-corrupted', 'is-virus-critical');
+        desktop.classList.remove('is-virus-running', 'is-virus-transitioning', 'is-virus-entering', 'is-virus-corrupted', 'is-virus-critical', 'is-virus-ending', 'is-virus-hacking', 'is-virus-blackout');
         desktop.querySelectorAll('.desktop-icon.is-virus-damaged').forEach((icon) => icon.classList.remove('is-virus-damaged'));
     }
     stopSnakeGame(appId);
+    if (appId === 'blocks') {
+        stopFallingBlocksGame(appId);
+        stopBlocksMusic();
+    }
     const taskbarButton = taskbarWindows.querySelector(`[data-task-window="${appId}"]`);
     if (taskbarButton) taskbarButton.remove();
     appWindow.remove();
@@ -665,6 +703,19 @@ document.addEventListener('keydown', (event) => {
             moveSnake(direction);
         }
     }
+    if (activeWindow && activeWindow.dataset.appWindow === 'blocks' && !event.target.matches('input, textarea, select')) {
+        const control = {
+            ArrowLeft: 'left',
+            ArrowRight: 'right',
+            ArrowDown: 'down',
+            ArrowUp: 'rotate',
+            ' ': 'drop'
+        }[event.key] || (event.key.toLowerCase() === 'p' ? 'pause' : null);
+        if (control) {
+            event.preventDefault();
+            handleFallingBlockControl(control);
+        }
+    }
     if (event.key === 'Escape') {
         closeStartMenu();
         closeApp(activeWindow);
@@ -675,6 +726,8 @@ document.getElementById('shutDownButton').addEventListener('click', () => {
     playSound('exitWindows');
     closeStartMenu();
     stopVirusQuestionTimer();
+    stopBlocksMusic();
+    [...fallingBlockGames.keys()].forEach(stopFallingBlocksGame);
     setVirusInteractionLock(false);
     desktop.querySelectorAll('.app-window').forEach((appWindow) => appWindow.remove());
     taskbarWindows.replaceChildren();
@@ -741,7 +794,7 @@ function handleAppClick(event) {
             auditBackup();
             break;
         case 'bitrot-check':
-            appContent.querySelector('#bitrotResult').innerHTML = '<span class="build-status build-pass">✓ CHECKSUM DISTINTO DETECTADO</span><p>Un hash de verificación permite detectar que el archivo cambió; no repara el dato. Recupera una copia íntegra y conserva varias copias independientes.</p>';
+            appContent.querySelector('#bitrotResult').innerHTML = '<span class="build-status build-pass">✓ CAMBIO DETECTADO</span><p>El checksum detecta cambios, pero no los repara. Restaura desde una copia íntegra.</p>';
             break;
         case 'syscall':
             renderSystemCall(button.dataset.call);
@@ -769,6 +822,15 @@ function handleAppClick(event) {
             break;
         case 'snake-new':
             createSnakeGame();
+            break;
+        case 'blocks-control':
+            handleFallingBlockControl(button.dataset.control);
+            break;
+        case 'blocks-pause':
+            handleFallingBlockControl('pause');
+            break;
+        case 'blocks-new':
+            createFallingBlocksGame(currentGameId());
             break;
         case 'virus-restart':
             startVirusSimulation();
@@ -822,7 +884,7 @@ function handleAppInput(event) {
         appContent.querySelector('#quantumGraph').style.setProperty('--chart-value', `${value / 20 * 100}%`);
         const model = appContent.querySelector('#processModel');
         if (model.classList.contains('is-running')) {
-            appContent.querySelector('#processResult').innerHTML = `<strong>Quantum ${value} ms: Editor recibe CPU.</strong><p>Al terminar su turno, el planificador puede ceder CPU a otro proceso. El quantum cambia el tiempo asignado, no los permisos ni la memoria virtual.</p>`;
+            appContent.querySelector('#processResult').innerHTML = `<strong>Quantum ${value} ms: Editor usa la CPU.</strong><p>Al terminar, el planificador puede ceder el turno a otro proceso. El quantum cambia la duración, no los permisos ni la memoria virtual.</p>`;
         }
     }
 }
@@ -837,6 +899,7 @@ function renderApp(appId) {
         systems: renderSystemsApp,
         mines: renderMinesApp,
         pacman: renderPacmanApp,
+        blocks: renderFallingBlocksApp,
         virus: renderVirusApp
     };
     return pages[appId]();
@@ -1017,11 +1080,210 @@ function stopSnakeGame(gameId) {
         state.timer = null;
     }
 }
+function renderFallingBlocksApp() {
+    return `${appIntro('ARCADE DE BLOQUES', 'Bloques en caída', 'Encaja figuras de colores, completa filas y consigue la mejor puntuación.') }
+        <section class="lab-panel game-panel blocks-panel"><div class="blocks-layout"><div class="blocks-board-column"><div id="blocksBoard" class="blocks-board" role="grid" tabindex="0" aria-label="Tablero de 10 columnas y 20 filas"></div><p class="muted blocks-keyboard-hint">Flechas: mover · ↑ girar · Espacio: caída rápida · P: pausa</p></div><aside class="blocks-sidebar"><div class="blocks-stats"><span>Puntos <strong id="blocksScore">0</strong></span><span>Líneas <strong id="blocksLines">0</strong></span></div><p id="blocksStatus" class="blocks-status" aria-live="polite">En juego</p><div class="blocks-controls" aria-label="Controles del juego"><button class="retro-button" type="button" data-action="blocks-control" data-control="left" aria-label="Mover a la izquierda">←</button><button class="retro-button" type="button" data-action="blocks-control" data-control="rotate" aria-label="Girar figura">↻</button><button class="retro-button" type="button" data-action="blocks-control" data-control="right" aria-label="Mover a la derecha">→</button><button class="retro-button" type="button" data-action="blocks-control" data-control="down" aria-label="Bajar figura">↓</button><button class="retro-button" type="button" data-action="blocks-control" data-control="drop">Caída</button><button class="retro-button" type="button" data-action="blocks-pause">Pausar</button></div><button class="retro-button" type="button" data-action="blocks-new">Nueva partida</button><p id="blocksAudioStatus" class="muted" role="status" hidden></p></aside></div></section>`;
+}
+function initFallingBlocksGame() {
+    createFallingBlocksGame(currentGameId());
+}
+function createFallingBlocksGame(gameId) {
+    stopFallingBlocksGame(gameId);
+    const state = {
+        width: 10,
+        height: 20,
+        board: Array.from({ length: 20 }, () => Array(10).fill(null)),
+        piece: null,
+        score: 0,
+        lines: 0,
+        paused: false,
+        over: false,
+        timer: null
+    };
+    fallingBlockGames.set(gameId, state);
+    spawnFallingBlock(gameId);
+    renderFallingBlocks(gameId);
+    if (activeWindow && activeWindow.dataset.appWindow === gameId) startFallingBlocksLoop(gameId);
+}
+function startFallingBlocksLoop(gameId) {
+    const state = fallingBlockGames.get(gameId);
+    if (state && !state.timer) state.timer = window.setInterval(() => tickFallingBlocks(gameId), 550);
+}
+function stopFallingBlocksGame(gameId) {
+    const state = fallingBlockGames.get(gameId);
+    if (!state) return;
+    if (state.timer) window.clearInterval(state.timer);
+    fallingBlockGames.delete(gameId);
+}
+function spawnFallingBlock(gameId) {
+    const state = fallingBlockGames.get(gameId);
+    if (!state) return;
+    const shape = fallingBlockShapes[Math.floor(Math.random() * fallingBlockShapes.length)];
+    const width = Math.max(...shape.cells.map(([x]) => x)) + 1;
+    const height = Math.max(...shape.cells.map(([, y]) => y)) + 1;
+    const piece = {
+        color: shape.color,
+        cells: shape.cells.map(([x, y]) => [x, y]),
+        width,
+        height,
+        x: Math.floor((state.width - width) / 2),
+        y: 0
+    };
+    if (!canPlaceFallingBlock(state, piece)) {
+        state.over = true;
+        state.piece = null;
+        return;
+    }
+    state.piece = piece;
+}
+function canPlaceFallingBlock(state, piece, dx = 0, dy = 0, cells = piece.cells) {
+    return cells.every(([x, y]) => {
+        const boardX = piece.x + dx + x;
+        const boardY = piece.y + dy + y;
+        return boardX >= 0 && boardX < state.width && boardY >= 0 && boardY < state.height && !state.board[boardY][boardX];
+    });
+}
+function tickFallingBlocks(gameId) {
+    const state = fallingBlockGames.get(gameId);
+    const appWindow = desktop.querySelector(`.app-window[data-app-window="${gameId}"]`);
+    if (!state || state.paused || state.over || !appWindow || appWindow.hidden || activeWindow !== appWindow) return;
+    if (canPlaceFallingBlock(state, state.piece, 0, 1)) {
+        state.piece.y++;
+        renderFallingBlocks(gameId);
+    } else {
+        lockFallingBlock(gameId);
+    }
+}
+function moveFallingBlock(gameId, dx, dy) {
+    const state = fallingBlockGames.get(gameId);
+    if (!state || state.paused || state.over || !state.piece) return;
+    if (canPlaceFallingBlock(state, state.piece, dx, dy)) {
+        state.piece.x += dx;
+        state.piece.y += dy;
+        if (dy > 0) state.score++;
+        renderFallingBlocks(gameId);
+    } else if (dy > 0) {
+        lockFallingBlock(gameId);
+    }
+}
+function rotateFallingBlock(gameId) {
+    const state = fallingBlockGames.get(gameId);
+    if (!state || state.paused || state.over || !state.piece) return;
+    const piece = state.piece;
+    const rotated = piece.cells.map(([x, y]) => [piece.height - 1 - y, x]);
+    const minX = Math.min(...rotated.map(([x]) => x));
+    const minY = Math.min(...rotated.map(([, y]) => y));
+    const cells = rotated.map(([x, y]) => [x - minX, y - minY]);
+    const width = piece.height;
+    const height = piece.width;
+    for (const offset of [0, -1, 1]) {
+        const x = Math.max(0, Math.min(state.width - width, piece.x + offset));
+        const candidate = { ...piece, cells, width, height, x };
+        if (!canPlaceFallingBlock(state, candidate)) continue;
+        state.piece = candidate;
+        renderFallingBlocks(gameId);
+        return;
+    }
+}
+function hardDropFallingBlock(gameId) {
+    const state = fallingBlockGames.get(gameId);
+    if (!state || state.paused || state.over || !state.piece) return;
+    let distance = 0;
+    while (canPlaceFallingBlock(state, state.piece, 0, 1)) {
+        state.piece.y++;
+        distance++;
+    }
+    state.score += distance * 2;
+    lockFallingBlock(gameId);
+}
+function lockFallingBlock(gameId) {
+    const state = fallingBlockGames.get(gameId);
+    if (!state || !state.piece) return;
+    state.piece.cells.forEach(([x, y]) => {
+        state.board[state.piece.y + y][state.piece.x + x] = state.piece.color;
+    });
+    state.score += 10;
+    const remainingRows = state.board.filter((row) => row.some((cell) => cell === null));
+    const cleared = state.height - remainingRows.length;
+    if (cleared) {
+        state.board = Array.from({ length: cleared }, () => Array(state.width).fill(null)).concat(remainingRows);
+        state.lines += cleared;
+        state.score += [0, 100, 300, 500, 800][cleared] * (1 + Math.floor(state.lines / 5));
+    }
+    spawnFallingBlock(gameId);
+    renderFallingBlocks(gameId);
+}
+function handleFallingBlockControl(control) {
+    if (!activeWindow || activeWindow.dataset.appWindow !== 'blocks') return;
+    const gameId = activeWindow.dataset.appWindow;
+    const state = fallingBlockGames.get(gameId);
+    if (!state) return;
+    if (control === 'pause') {
+        if (!state.over) state.paused = !state.paused;
+        renderFallingBlocks(gameId);
+    } else if (control === 'rotate') {
+        rotateFallingBlock(gameId);
+    } else if (control === 'drop') {
+        hardDropFallingBlock(gameId);
+    } else if (control === 'left') {
+        moveFallingBlock(gameId, -1, 0);
+    } else if (control === 'right') {
+        moveFallingBlock(gameId, 1, 0);
+    } else if (control === 'down') {
+        moveFallingBlock(gameId, 0, 1);
+    }
+}
+function renderFallingBlocks(gameId) {
+    const state = fallingBlockGames.get(gameId);
+    const appWindow = desktop.querySelector(`.app-window[data-app-window="${gameId}"]`);
+    if (!state || !appWindow) return;
+    const content = appWindow.querySelector('.app-content');
+    const board = content.querySelector('#blocksBoard');
+    const cells = state.board.map((row) => row.slice());
+    if (state.piece) {
+        state.piece.cells.forEach(([x, y]) => {
+            const boardY = state.piece.y + y;
+            const boardX = state.piece.x + x;
+            if (cells[boardY] && boardX >= 0 && boardX < state.width) cells[boardY][boardX] = state.piece.color;
+        });
+    }
+    board.innerHTML = cells.flat().map((color) => `<span class="blocks-cell${color ? ' is-filled' : ''}"${color ? ` data-color="${color}"` : ''} aria-hidden="true"></span>`).join('');
+    content.querySelector('#blocksScore').textContent = String(state.score);
+    content.querySelector('#blocksLines').textContent = String(state.lines);
+    content.querySelector('#blocksStatus').textContent = state.over ? '¡Sin espacio! Reinicia la partida.' : state.paused ? 'Pausa' : `Nivel ${1 + Math.floor(state.lines / 5)}`;
+    const pauseButton = content.querySelector('[data-action="blocks-pause"]');
+    pauseButton.textContent = state.paused ? 'Continuar' : 'Pausar';
+    pauseButton.setAttribute('aria-pressed', String(state.paused));
+}
+function startBlocksMusic() {
+    if (!blocksMusic.paused) return;
+    const status = desktop.querySelector('.app-window[data-app-window="blocks"] #blocksAudioStatus');
+    if (status) {
+        status.textContent = '';
+        status.hidden = true;
+    }
+    blocksMusic.currentTime = 0;
+    blocksMusic.play().catch((error) => {
+        if (error.name === 'AbortError') return;
+        console.error('No se pudo reproducir assets/teto.mp3.', error);
+        if (status) {
+            status.textContent = 'No se pudo reproducir assets/teto.mp3.';
+            status.hidden = false;
+        }
+    });
+}
+function stopBlocksMusic() {
+    blocksMusic.pause();
+    blocksMusic.currentTime = 0;
+}
 function renderVirusApp() {
-    return `<section class="virus-screen" id="virusExperience" hidden><div class="virus-heading"><span>☣️</span><div><span class="eyebrow">CIH · CHERNOBYL.EXE</span><h2>Trivia de supervivencia</h2></div></div><section class="virus-intro" id="virusIntro"><span class="eyebrow">14 PREGUNTAS · ¡A TODA VELOCIDAD!</span><h3>¡Tu PC está en juego!</h3><p>Si fallas, pierdes el PC… ¡el virtual, tranqui!</p><button class="retro-button" type="button" data-action="virus-continue">Presiona para continuar</button></section><div id="virusTrivia" hidden><div class="virus-question-meta"><span id="virusQuestionNumber">PREGUNTA 1 / 14</span><div class="virus-timebar" id="virusTimebar" role="progressbar" aria-label="Tiempo para responder" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="virusTimebarFill"></span></div></div><div id="virusChallenge"></div><p id="virusAudioStatus" class="virus-audio-status" role="status" hidden></p><small class="virus-shortcut">SHIFT + X · SALIR DEL RETO</small></div></section>`;
+    return `<section class="virus-screen" id="virusExperience" hidden><div class="virus-heading"><span>☣️</span><div><span class="eyebrow">CIH · CHERNOBYL.EXE</span><h2>Trivia de supervivencia</h2></div></div><section class="virus-intro" id="virusIntro"><span class="eyebrow">${VIRUS_QUESTION_COUNT} PREGUNTAS · ¡A TODA VELOCIDAD!</span><h3>¡Tu PC está en juego!</h3><p>Si fallas, pierdes el PC…</p><button class="retro-button" type="button" data-action="virus-continue">Presiona para continuar</button></section><div id="virusTrivia" hidden><div class="virus-question-meta"><span id="virusQuestionNumber">PREGUNTA 1 / ${VIRUS_QUESTION_COUNT}</span><div class="virus-timebar" id="virusTimebar" role="progressbar" aria-label="Tiempo para responder" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="virusTimebarFill"></span></div></div><div id="virusChallenge"></div><p id="virusAudioStatus" class="virus-audio-status" role="status" hidden></p><small class="virus-shortcut"></small></div></section>`;
 }
 function startVirusSimulation() {
     stopVirusQuestionTimer();
+    window.clearTimeout(virusEndingTimer);
+    virusTransitionTimers.forEach((timer) => window.clearTimeout(timer));
+    virusTransitionTimers = [];
     startVirusMusic();
     const openingQuestions = [1, 5, 6, 2];
     const remainingQuestions = virusQuestions.map((_, index) => index).filter((index) => !openingQuestions.includes(index));
@@ -1032,15 +1294,18 @@ function startVirusSimulation() {
     const questionOrder = [...openingQuestions, ...remainingQuestions];
     virusState = {
         integrity: 100,
+        strikes: 0,
         correct: 0,
         question: null,
         answered: false,
         showingResult: false,
+        finished: false,
         questionNumber: 0,
         questionOrder
     };
     renderVirusDamage();
     closeStartMenu();
+    desktop.classList.remove('is-virus-ending', 'is-virus-hacking', 'is-virus-blackout');
     if (desktop.classList.contains('is-virus-running')) {
         desktop.classList.remove('is-virus-corrupted', 'is-virus-critical');
         showVirusIntro();
@@ -1097,6 +1362,17 @@ function startVirusMusic() {
 function stopVirusMusic() {
     virusMusic.pause();
     virusMusic.currentTime = 0;
+}
+
+function silenceVirusFailure() {
+    stopVirusMusic();
+    blocksMusic.pause();
+    soundPlayers.forEach((player) => player.pause());
+    if (soundContext && soundContext.state !== 'closed') {
+        soundContext.suspend().catch((error) => {
+            console.warn('No se pudo silenciar el audio alternativo.', error);
+        });
+    }
 }
 
 function startVirusTransition() {
@@ -1168,11 +1444,15 @@ function setVirusInteractionLock(locked, virusWindow = null) {
 }
 
 function nextVirusQuestion() {
-    if (!virusState || virusState.integrity <= 0) return;
+    if (!virusState || virusState.finished || virusState.integrity <= 0) return;
+    if (virusState.questionNumber >= VIRUS_QUESTION_COUNT) {
+        finishVirusTrivia();
+        return;
+    }
     stopVirusQuestionTimer();
-    virusState.question = virusQuestions[virusState.questionOrder[virusState.questionNumber % virusState.questionOrder.length]];
+    virusState.question = virusQuestions[virusState.questionOrder[virusState.questionNumber]];
     virusState.questionNumber++;
-    virusState.questionDuration = Math.max(6, 20 - (14 * (virusState.questionNumber - 1)) / 13);
+    virusState.questionDuration = Math.max(6, 20 - (14 * (virusState.questionNumber - 1)) / (VIRUS_QUESTION_COUNT - 1));
     virusState.questionDeadline = Date.now() + virusState.questionDuration * 1000;
     virusState.answered = false;
     virusState.showingResult = false;
@@ -1183,7 +1463,7 @@ function nextVirusQuestion() {
 }
 
 function updateVirusQuestionTimer() {
-    if (!virusState) return;
+    if (!virusState || virusState.finished) return;
     if (virusState.showingResult) {
         const remaining = Math.max(0, virusState.resultDeadline - Date.now());
         updateVirusTimebar(remaining / 3000, true);
@@ -1192,7 +1472,11 @@ function updateVirusQuestionTimer() {
         stopVirusQuestionTimer();
         virusState.showingResult = false;
         if (virusState.integrity <= 0) {
-            renderVirusChallenge('¡PC virtual congelado!');
+            handleVirusGameOver();
+            return;
+        }
+        if (virusState.questionNumber >= VIRUS_QUESTION_COUNT) {
+            finishVirusTrivia();
             return;
         }
         nextVirusQuestion();
@@ -1204,6 +1488,7 @@ function updateVirusQuestionTimer() {
     updateVirusTimebar(remaining / (virusState.questionDuration * 1000), false);
     if (remaining > 0) return;
 
+    registerVirusStrike();
     showVirusResult('¡Tiempo! El PC virtual aguanta. ¡Sigue!');
 }
 
@@ -1212,8 +1497,93 @@ function stopVirusQuestionTimer() {
     virusQuestionTimer = null;
 }
 
+function registerVirusStrike() {
+    virusState.strikes++;
+    virusState.integrity = Math.max(0, Math.round(100 * (1 - virusState.strikes / VIRUS_MAX_STRIKES)));
+    desktop.classList.add('is-virus-corrupted');
+    desktop.classList.toggle('is-virus-critical', virusState.strikes >= VIRUS_MAX_STRIKES);
+    renderVirusDamage();
+}
+
+function finishVirusTrivia() {
+    virusState.finished = true;
+    renderVirusChallenge('¡Reto completado! ¡Qué nivel! El PC virtual sobrevivió… ¿o no?');
+    virusEndingTimer = window.setTimeout(() => startVirusEnding('success'), 2200);
+}
+
+function handleVirusGameOver() {
+    virusState.finished = true;
+    startVirusEnding('failure');
+}
+
+function startVirusEnding(outcome) {
+    window.clearTimeout(virusEndingTimer);
+    if (outcome === 'failure') silenceVirusFailure();
+    virusTransitionTimers.forEach((timer) => window.clearTimeout(timer));
+    virusTransitionTimers = [];
+    virusTransitionLog.replaceChildren();
+    virusTransition.hidden = false;
+    desktop.classList.add('is-virus-ending');
+    desktop.classList.toggle('is-virus-hacking', outcome === 'failure');
+    desktop.classList.remove('is-virus-blackout');
+
+    const failureLines = [
+        '> ALERTA: 3 errores registrados',
+        '[VIRTUAL] aislamiento de procesos .......... FALLO',
+        '> desbordamiento de terminales ............. INICIADO',
+        '[CPU] ciclo de instrucciones .............. INTERFERENCIA',
+        '[RAM] mapa de memoria ..................... CORRUPTO',
+        '> secuencia de recuperación ............... DENEGADA',
+        '[DISK] sectores de demostración ........... INACCESIBLES',
+        '> replicando consola virtual .............. 04 / 16',
+        '[NET] paquetes ficticios .................. EN COLA',
+        '> pantalla del escritorio ................. INESTABLE',
+        '[WARN] datos del equipo real .............. INTACTOS',
+        '> simulación visual de fallo .............. ACTIVA',
+        '[SYSTEM] preparando pantalla final ........ OK'
+    ];
+    const successLines = [
+        '> TRIVIA COMPLETADA: 20 / 20',
+        '[SISTEMA] felicitaciones, arquitecto',
+        '> validando supervivencia virtual ......... OK',
+        '[WARN] señal inesperada detectada',
+        '> ejecutando broma final ..................',
+        'TE ENGAÑÉ. Esto era parte del reto.',
+        '[VIRTUAL] daño visual de demostración ...... COMPLETO'
+    ];
+    const lines = outcome === 'failure' ? failureLines : successLines;
+    const delay = outcome === 'failure' ? 100 : 170;
+    let terminalPanel = null;
+    lines.forEach((message, index) => {
+        virusTransitionTimers.push(window.setTimeout(() => {
+            if (!terminalPanel || (outcome === 'failure' && index % 4 === 0)) {
+                terminalPanel = document.createElement('section');
+                terminalPanel.className = 'virus-ending-terminal';
+                const heading = document.createElement('header');
+                heading.textContent = `RETROOS TERMINAL ${String(Math.floor(index / 4) + 1).padStart(2, '0')}`;
+                const output = document.createElement('div');
+                output.className = 'virus-ending-output';
+                terminalPanel.append(heading, output);
+                virusTransitionLog.appendChild(terminalPanel);
+            }
+            const line = document.createElement('div');
+            line.className = `virus-terminal-line ${message.startsWith('[') ? 'is-warn' : 'is-system'}`;
+            line.textContent = message;
+            terminalPanel.querySelector('.virus-ending-output').appendChild(line);
+            virusTransitionLog.scrollTop = virusTransitionLog.scrollHeight;
+        }, index * delay));
+    });
+
+    const blackoutDelay = lines.length * delay + (outcome === 'failure' ? 900 : 500);
+    virusEndingTimer = window.setTimeout(() => {
+        desktop.classList.remove('is-virus-hacking');
+        desktop.classList.add('is-virus-blackout');
+        virusTransitionLog.replaceChildren();
+    }, blackoutDelay);
+}
+
 function answerVirusQuestion(answerIndex) {
-    if (!virusState || virusState.answered || virusState.integrity <= 0) return;
+    if (!virusState || virusState.finished || virusState.answered || virusState.integrity <= 0) return;
     if (Date.now() >= virusState.questionDeadline) {
         updateVirusQuestionTimer();
         return;
@@ -1224,13 +1594,8 @@ function answerVirusQuestion(answerIndex) {
         : `¡Uy, era ${virusState.question.answers[virusState.question.correct]}! ${virusState.question.explanation}`;
     if (correct) {
         virusState.correct++;
-        virusState.integrity = Math.min(100, virusState.integrity + 8);
-        renderVirusDamage();
     } else {
-        virusState.integrity = Math.max(0, virusState.integrity - 25);
-        desktop.classList.add('is-virus-corrupted');
-        desktop.classList.toggle('is-virus-critical', virusState.integrity === 0);
-        renderVirusDamage();
+        registerVirusStrike();
     }
 
     showVirusResult(answerFeedback);
@@ -1259,20 +1624,20 @@ function updateVirusTimebar(progress, isResult) {
 
 function renderVirusDamage() {
     const icons = [...desktop.querySelectorAll('.desktop-icons .desktop-icon')];
-    const damagedCount = Math.ceil((100 - virusState.integrity) / 100 * icons.length);
+    const damagedCount = Math.min(3, virusState.strikes);
     icons.forEach((icon, index) => icon.classList.toggle('is-virus-damaged', index < damagedCount));
 }
 
 function renderVirusChallenge(feedback) {
     const challenge = appContent.querySelector('#virusChallenge');
-    appContent.querySelector('#virusQuestionNumber').textContent = `PREGUNTA ${Math.min(virusState.questionNumber, 14)} / 14`;
+    appContent.querySelector('#virusQuestionNumber').textContent = `PREGUNTA ${Math.min(virusState.questionNumber, VIRUS_QUESTION_COUNT)} / ${VIRUS_QUESTION_COUNT}`;
 
     if (virusState.showingResult) {
         challenge.innerHTML = `<p class="virus-feedback" aria-live="polite">${feedback}</p>`;
         return;
     }
 
-    if (virusState.integrity === 0) {
+    if (virusState.finished) {
         challenge.innerHTML = `<p class="virus-feedback">${feedback}</p><button class="retro-button" type="button" data-action="virus-restart">Reparar y reintentar</button>`;
         return;
     }
@@ -1324,7 +1689,7 @@ function renderBusMode(mode) {
         <div class="arch-bus"><span class="bus-lane instruction-lane">INSTRUCCIÓN</span>${isHarvard ? '<span class="bus-lane data-lane">DATO</span>' : ''}<span class="bus-dot">●</span></div>
         <div class="arch-cpu"><span>🧠</span><strong>CPU</strong><small>UC + ALU</small></div>
         <div class="arch-memory data-memory"><span>🗃️</span><strong>${isHarvard ? 'Memoria de datos' : 'Misma memoria'}</strong></div>
-        <p class="architecture-note">${isHarvard ? 'Dos rutas permiten buscar una instrucción y leer un dato a la vez. Más paralelismo; diseño más complejo.' : 'Instrucciones y datos comparten ruta: si ambos necesitan el bus, esperan su turno. Ese límite se conoce como cuello de botella de Von Neumann.'}</p>
+        <p class="architecture-note">${isHarvard ? 'Buses separados permiten traer una instrucción y un dato al mismo tiempo.' : 'Instrucciones y datos comparten ruta y esperan su turno: es el cuello de botella de Von Neumann.'}</p>
         <button type="button" class="retro-button" data-action="bus-mode" data-mode="${isHarvard ? 'von' : 'harvard'}">Cambiar arquitectura</button>
     </div>`;
 }
@@ -1384,7 +1749,7 @@ function convertNumber() {
     }
     const expanded = raw.toUpperCase().split('').reverse().map((digit, index) => `${digit} × ${from}<sup>${index}</sup>`).reverse().join(' + ');
     const binary = value.toString(2).padStart(Math.ceil(value.toString(2).length / 4) * 4, '0');
-    output.innerHTML = `<span class="result-label">RESULTADO · BASE ${to}</span><strong class="big-result">${value.toString(to).toUpperCase()}<small><sub>${to}</sub></small></strong><p><b>Método posicional:</b> ${expanded} = ${value} en decimal.</p><p><b>En binario:</b> ${binary} · agrupado desde la derecha en bloques de 4 (pesos 8–4–2–1) para leer hexadecimal.</p>`;
+    output.innerHTML = `<span class="result-label">RESULTADO · BASE ${to}</span><strong class="big-result">${value.toString(to).toUpperCase()}<small><sub>${to}</sub></small></strong><p><b>Posicional:</b> ${expanded} = ${value} decimal.</p><p><b>Binario:</b> ${binary}. Agrúpalo en bloques de 4 bits (8–4–2–1) para leer hexadecimal.</p>`;
 }
 
 function calculateStorage() {
@@ -1404,7 +1769,7 @@ function calculateStorage() {
     }
     const bytes = size * 1_000_000;
     const seconds = size * 8 / speed;
-    output.innerHTML = `<div class="result-columns"><article><span>EN DISCO · BASE 1024</span><strong>${(bytes / 1024 / 1024).toFixed(2)} MiB</strong><small>${bytes.toLocaleString('es')} bytes ÷ 1,048,576</small></article><article><span>POR LA RED · BASE 1000</span><strong>${(size * 8).toFixed(0)} Mbit</strong><small>${size} MB × 1,000,000 bytes × 8 bits</small></article><article><span>TIEMPO IDEAL</span><strong>${formatDuration(seconds)}</strong><small>${(size * 8).toFixed(0)} Mbit ÷ ${speed} Mbit/s</small></article></div><p class="muted">Estimación teórica: la sobrecarga de protocolos y la variación de red pueden aumentar el tiempo real.</p>`;
+    output.innerHTML = `<div class="result-columns"><article><span>EN DISCO · BASE 1024</span><strong>${(bytes / 1024 / 1024).toFixed(2)} MiB</strong><small>${bytes.toLocaleString('es')} bytes ÷ 1,048,576</small></article><article><span>POR LA RED · BASE 1000</span><strong>${(size * 8).toFixed(0)} Mbit</strong><small>${size} MB × 1,000,000 bytes × 8 bits</small></article><article><span>TIEMPO IDEAL</span><strong>${formatDuration(seconds)}</strong><small>${(size * 8).toFixed(0)} Mbit ÷ ${speed} Mbit/s</small></article></div><p class="muted">Tiempo ideal: los protocolos y cambios de velocidad pueden aumentarlo.</p>`;
 }
 
 function formatDuration(seconds) {
@@ -1469,18 +1834,18 @@ function validateHardware(playFeedback = false) {
     const issues = [];
     const notes = [];
     const fits = pcCase === 'ATX' || (pcCase === 'Micro-ATX' && board !== 'ATX') || (pcCase === 'Mini-ITX' && board === 'Mini-ITX');
-    if (!fits) issues.push(`${board} no cabe en un gabinete ${pcCase}. Los gabinetes pequeños limitan el factor de forma de la placa.`);
-    if (boardRam !== ram) issues.push(`La placa admite ${boardRam}, pero seleccionaste ${ram}. DDR4 y DDR5 tienen conectores/compatibilidad distintos y no se pueden intercambiar en la misma ranura.`);
-    if (drive === 'nvme-m' && slot !== 'M') issues.push('El SSD M.2 con llave M necesita una ranura M compatible con NVMe; el tipo de conector y el protocolo deben coincidir.');
-    if (drive === 'sata-bm' && slot === 'none') issues.push('Elegiste un SSD M.2 SATA B+M, pero la placa seleccionada no tiene ranura M.2. Usa una ranura compatible o un SSD SATA de 2.5 pulgadas.');
-    if (profile === 'gaming' && capacity < 16) notes.push('Gaming: 8 GB pueden limitar juegos actuales y provocar paginación; considera 16–32 GB según el juego.');
-    if (profile === 'render' && capacity < 32) notes.push('Render/servidor: 32 GB o más suelen dar margen para cargas pesadas; verifica el consumo real del proyecto.');
-    if (profile !== 'office' && channel === 'single') notes.push('Un solo canal reduce el ancho de banda de memoria frente a dual channel (con módulos y ranuras emparejados).');
-    if (drive === 'hdd' && profile !== 'office') notes.push('Un HDD es válido para capacidad, pero su latencia puede ralentizar cargas; un SSD ayuda con arranque y lectura aleatoria.');
-    if (drive === 'sata-bm' && slot === 'M') notes.push('La forma B+M puede encajar en una ranura M, pero confirma en el manual que admita el protocolo SATA; forma física no garantiza protocolo.');
+    if (!fits) issues.push(`La placa ${board} no es compatible con el gabinete ${pcCase}; el tamaño del gabinete limita el de la placa.`);
+    if (boardRam !== ram) issues.push(`La placa admite ${boardRam}, pero elegiste ${ram}; no son intercambiables porque usan ranuras distintas.`);
+    if (drive === 'nvme-m' && slot !== 'M') issues.push('Este SSD M.2 NVMe necesita una ranura M que admita ese protocolo.');
+    if (drive === 'sata-bm' && slot === 'none') issues.push('La placa no tiene ranura M.2 para este SSD SATA; elige una compatible o un SSD SATA de 2.5 pulgadas.');
+    if (profile === 'gaming' && capacity < 16) notes.push('Gaming: 8 GB pueden limitar algunos juegos; considera 16–32 GB según la carga.');
+    if (profile === 'render' && capacity < 32) notes.push('Render/servidor: 32 GB o más dan margen; verifica la carga del proyecto.');
+    if (profile !== 'office' && channel === 'single') notes.push('Single channel ofrece menos ancho de banda que dual channel con módulos compatibles.');
+    if (drive === 'hdd' && profile !== 'office') notes.push('Para gaming/render, un HDD puede alargar las cargas; un SSD suele acelerar el acceso.');
+    if (drive === 'sata-bm' && slot === 'M') notes.push('Una ranura M puede aceptar físicamente B+M, pero verifica que admita SATA: el encaje no garantiza el protocolo.');
     const status = issues.length ? 'build-fail' : notes.length ? 'build-warn' : 'build-pass';
     if (playFeedback) playSound(issues.length ? 'criticalStop' : notes.length ? 'exclamation' : 'asterisk');
-    result.innerHTML = `<span class="build-status ${status}">${issues.length ? '⛔ INCOMPATIBLE' : notes.length ? '⚠ REVISAR PERFIL' : '✓ CONFIGURACIÓN COHERENTE'}</span><ul>${[...issues, ...notes].map((item) => `<li>${item}</li>`).join('') || '<li>Factor de forma, tipo de memoria y almacenamiento son coherentes para el perfil seleccionado. Consulta los manuales de placa y gabinete para confirmar detalles.</li>'}</ul><p class="muted">RAM ${ram} ${capacity} GB · ${channel === 'dual' ? 'dual channel' : 'single channel'} · placa ${board}/${boardRam} · perfil ${profileLabel(profile)}.</p>`;
+    result.innerHTML = `<span class="build-status ${status}">${issues.length ? '⛔ INCOMPATIBLE' : notes.length ? '⚠ REVISAR PERFIL' : '✓ CONFIGURACIÓN COHERENTE'}</span><ul>${[...issues, ...notes].map((item) => `<li>${item}</li>`).join('') || '<li>Factor de forma, RAM y almacenamiento son compatibles en esta configuración.</li>'}</ul><p class="muted">RAM ${ram} ${capacity} GB · ${channel === 'dual' ? 'dual channel' : 'single channel'} · placa ${board}/${boardRam} · perfil ${profileLabel(profile)}.</p>`;
 }
 
 function profileLabel(profile) {
@@ -1503,7 +1868,7 @@ function calculateBandwidth() {
         appContent.querySelector('#busFrequencyValue').textContent = `${frequency} MHz`;
         appContent.querySelector('#bandwidthGraph').style.setProperty('--chart-value', `${Math.min(100, mb / 16000 * 100)}%`);
     }
-    result.innerHTML = `<span class="result-label">ANCHO DE BANDA TEÓRICO · 1 TRANSFERENCIA POR CICLO</span><strong class="big-result">${mb.toLocaleString('es')} MB/s <small>(${(mb / 1000).toFixed(2)} GB/s)</small></strong><p>${frequency} MHz × ${width} bits ÷ 8 bits/byte = ${mb.toLocaleString('es')} MB/s. Si hay varias transferencias por ciclo, multiplica por ellas; el rendimiento real también depende del protocolo y la contención.</p>`;
+    result.innerHTML = `<span class="result-label">ANCHO DE BANDA TEÓRICO · 1 TRANSFERENCIA POR CICLO</span><strong class="big-result">${mb.toLocaleString('es')} MB/s <small>(${(mb / 1000).toFixed(2)} GB/s)</small></strong><p>${frequency} MHz × ${width} bits ÷ 8 = ${mb.toLocaleString('es')} MB/s. El rendimiento real también depende del protocolo y la contención.</p>`;
 }
 
 function renderBusMode(mode) {
@@ -1525,7 +1890,7 @@ function renderBusModeArch(mode) {
     const isHarvard = mode === 'harvard';
     const stage = appContent.querySelector('#busStage');
     appContent.querySelectorAll('[data-action="bus-mode"]').forEach((button) => button.classList.toggle('is-selected', button.dataset.mode === mode));
-    stage.innerHTML = `<div class="architecture-diagram ${isHarvard ? 'harvard' : 'von'}"><div class="arch-memory"><span>📦</span><strong>${isHarvard ? 'Memoria de instrucciones' : 'Memoria compartida'}</strong></div><div class="arch-bus">${isHarvard ? '<span class="bus-lane instruction-lane">INSTRUCCIÓN → CPU</span><span class="bus-lane data-lane">DATO → CPU</span><span class="parallel-note">AMBOS EN PARALELO</span>' : '<span class="bus-lane instruction-lane">INSTRUCCIÓN ↔ DATO · MISMO BUS</span><span class="bus-dot">UN TURNO A LA VEZ</span>'}</div><div class="arch-cpu"><span>🧠</span><strong>CPU</strong><small>UC + ALU</small></div><div class="arch-memory data-memory"><span>🗃️</span><strong>${isHarvard ? 'Memoria de datos' : 'Misma memoria'}</strong></div><p class="architecture-note">${isHarvard ? 'Dos rutas físicas separan las memorias: mientras una instrucción viaja a la CPU, un dato puede viajar por la otra.' : 'Instrucciones y datos comparten ruta: si ambos necesitan el bus, esperan su turno. Ese límite se conoce como cuello de botella de Von Neumann.'}</p><button type="button" class="retro-button" data-action="bus-mode" data-mode="${isHarvard ? 'von' : 'harvard'}">Cambiar arquitectura</button></div>`;
+    stage.innerHTML = `<div class="architecture-diagram ${isHarvard ? 'harvard' : 'von'}"><div class="arch-memory"><span>📦</span><strong>${isHarvard ? 'Memoria de instrucciones' : 'Memoria compartida'}</strong></div><div class="arch-bus">${isHarvard ? '<span class="bus-lane instruction-lane">INSTRUCCIÓN → CPU</span><span class="bus-lane data-lane">DATO → CPU</span><span class="parallel-note">AMBOS EN PARALELO</span>' : '<span class="bus-lane instruction-lane">INSTRUCCIÓN ↔ DATO · MISMO BUS</span><span class="bus-dot">UN TURNO A LA VEZ</span>'}</div><div class="arch-cpu"><span>🧠</span><strong>CPU</strong><small>UC + ALU</small></div><div class="arch-memory data-memory"><span>🗃️</span><strong>${isHarvard ? 'Memoria de datos' : 'Misma memoria'}</strong></div><p class="architecture-note">${isHarvard ? 'Buses separados permiten traer una instrucción y un dato al mismo tiempo.' : 'Instrucciones y datos comparten ruta y esperan su turno: es el cuello de botella de Von Neumann.'}</p><button type="button" class="retro-button" data-action="bus-mode" data-mode="${isHarvard ? 'von' : 'harvard'}">Cambiar arquitectura</button></div>`;
 }
 
 function renderCpuApp() {
@@ -1541,7 +1906,7 @@ function renderCpuApp() {
             <div class="control-grid"><label>Frecuencia efectiva (MT/s)<input id="ramRate" type="number" min="1" value="3200"></label><label>Latencia CAS (CL)<input id="ramCas" type="number" min="1" value="16"></label></div>
             <label class="slider-control">Frecuencia efectiva <output id="memoryRateValue">3200 MT/s</output><input type="range" min="1600" max="6400" step="200" value="3200" data-memory-slider></label>
             <div class="retro-chart" id="memoryGraph" aria-label="Gráfico comparativo de latencia"><span class="chart-caption">Latencia CAS estimada</span><div class="chart-track"><i></i></div></div>
-            <button type="button" class="retro-button" data-action="memory-calc">Calcular latencia real</button><div class="result-box" id="memoryResult" aria-live="polite"></div>
+            <button type="button" class="retro-button" data-action="memory-calc">Calcular latencia CAS estimada</button><div class="result-box" id="memoryResult" aria-live="polite"></div>
         </section>
         <section class="lab-panel">
             <div class="panel-heading"><div><span class="eyebrow">DIRECCIONAMIENTO</span><h3>¿Dónde vive el dato?</h3></div><span class="pixel-stamp">EA</span></div>
@@ -1578,7 +1943,7 @@ function calculateMemory() {
             appContent.querySelector('#memoryRateValue').textContent = `${rate} MT/s`;
             appContent.querySelector('#memoryGraph').style.setProperty('--chart-value', `${Math.min(100, latency / 20 * 100)}%`);
         }
-        output.innerHTML = `<span class="result-label">LATENCIA CAS ESTIMADA</span><strong class="big-result">${latency.toFixed(2)} ns</strong><p>DDR transfiere dos veces por ciclo: reloj real ≈ ${rate} ÷ 2 = ${(rate / 2).toFixed(0)} MHz. Tiempo de ciclo ≈ 1 ÷ ${(rate / 2).toFixed(0)} MHz = ${cycle.toFixed(3)} ns. Latencia CAS ≈ ${cas} × ${cycle.toFixed(3)} ns. Es una estimación CAS; no incluye toda la latencia del sistema.</p>`;
+        output.innerHTML = `<span class="result-label">ESTIMACIÓN DE LATENCIA CAS</span><strong class="big-result">${latency.toFixed(2)} ns</strong><p>DDR transfiere dos veces por ciclo: reloj ≈ ${rate} ÷ 2 = ${(rate / 2).toFixed(0)} MHz. Ciclo ≈ 2000 ÷ ${rate} = ${cycle.toFixed(3)} ns; CAS ≈ ${cas} × ${cycle.toFixed(3)} = ${latency.toFixed(2)} ns. No incluye toda la latencia del sistema.</p>`;
         return;
     }
     calculateAddresses();
@@ -1609,10 +1974,10 @@ function renderStorageApp() {
             <div class="storage-compare"><article><span>🧲 HDD</span><p>Guarda bits como cambios magnéticos en platos giratorios. Gran capacidad; partes móviles y acceso mecánico.</p></article><article><span>⚡ SSD NAND</span><p>Guarda carga eléctrica en celdas sin partes móviles. SLC→QLC guarda más bits/celda, normalmente con menor resistencia de escritura.</p></article></div>
             <div class="control-grid"><label>Tiempo sin energía (meses)<input id="retentionMonths" type="number" min="0" max="120" value="12"></label><label>Temperatura de almacenamiento<select id="retentionTemperature"><option value="25">Fresca · 25 °C</option><option value="40">Templada · 40 °C</option><option value="55">Caliente · 55 °C</option></select></label></div>
             <label class="slider-control">Meses sin energía <output id="retentionValue">12 meses</output><input type="range" min="0" max="120" step="1" value="12" data-retention-slider></label>
-            <div class="retro-chart risk-chart" id="retentionGraph" aria-label="Indicador heurístico de riesgo de retención"><span class="chart-caption">Tendencia educativa de riesgo</span><div class="chart-track"><i></i></div></div>
+            <div class="retro-chart risk-chart" id="retentionGraph" aria-label="Tendencia educativa de riesgo de retención"><span class="chart-caption">Tendencia educativa de riesgo</span><div class="chart-track"><i></i></div></div>
             <div class="result-box" id="retentionResult" aria-live="polite"></div>
-            <button type="button" class="retro-button" data-action="bitrot-check">Simular verificación de checksum</button><div class="result-box" id="bitrotResult" aria-live="polite">Bit rot: un checksum puede detectar cambios accidentales, pero necesitas una copia íntegra para restaurar.</div>
-            <p class="muted">El indicador de retención es una heurística educativa, no una garantía de duración: influyen temperatura, desgaste, uso y diseño del dispositivo.</p>
+            <button type="button" class="retro-button" data-action="bitrot-check">Simular verificación de checksum</button><div class="result-box" id="bitrotResult" aria-live="polite">Bit rot: un checksum detecta cambios; para restaurar necesitas una copia íntegra.</div>
+            <p class="muted">Simulación educativa de tendencia: no predice la vida útil real. El uso, el desgaste y el diseño del dispositivo también influyen.</p>
         </section>
         <section class="lab-panel">
             <div class="panel-heading"><div><span class="eyebrow">AUDITOR DE RESPALDOS</span><h3>La regla 3-2-1-1-0</h3></div><span class="pixel-stamp">SAFE</span></div>
@@ -1667,7 +2032,7 @@ function renderRetention(content) {
     const selected = content.querySelector('.flash-selector .is-selected').dataset.flash;
     const bits = { SLC: 1, MLC: 2, TLC: 3, QLC: 4 }[selected];
     const score = Math.max(0, months) / 24 + Math.max(0, temperature - 25) / 30 + (bits - 1) * 0.35;
-    const level = score < 1 ? 'MENOR' : score < 2 ? 'ELEVADA' : 'MAYOR';
+    const level = score < 1 ? 'Riesgo bajo' : score < 2 ? 'Riesgo medio' : 'Riesgo alto';
     const className = score < 1 ? 'build-pass' : score < 2 ? 'build-warn' : 'build-fail';
     const slider = content.querySelector('[data-retention-slider]');
     if (slider && months >= 0 && months <= 120) {
@@ -1675,7 +2040,7 @@ function renderRetention(content) {
         content.querySelector('#retentionValue').textContent = `${months} meses`;
         content.querySelector('#retentionGraph').style.setProperty('--chart-value', `${Math.min(100, score / 3 * 100)}%`);
     }
-    content.querySelector('#retentionResult').innerHTML = `<span class="build-status ${className}">TENDENCIA DE RIESGO: ${level}</span><p>${selected} · ${months} meses · ${temperature} °C. Cuantas más cargas por celda, más sensible suele ser la retención al desgaste; el calor y el tiempo elevan el riesgo. Mantén varias copias y verifica su integridad.</p>`;
+    content.querySelector('#retentionResult').innerHTML = `<span class="build-status ${className}">TENDENCIA EDUCATIVA DE RIESGO: ${level}</span><p>${selected} · ${months} meses · ${temperature} °C. Indicador didáctico basado en tipo de celda, tiempo y temperatura; no predice la vida útil del SSD.</p>`;
 }
 
 function auditBackup() {
@@ -1700,14 +2065,14 @@ function diagnoseCase() {
 function renderSystemsApp() {
     return `${appIntro('PILAR 06 · SISTEMAS OPERATIVOS', 'Del clic al silicio: el SO hace de traductor', 'Pide un recurso protegido y observa cómo la llamada al sistema cruza de usuario a núcleo.')}
         <section class="lab-panel">
-            <div class="panel-heading"><div><span class="eyebrow">CAPAS · KERNEL · SYSTEM CALLS</span><h3>Un viaje con control de acceso</h3></div><span class="pixel-stamp">RING</span></div>
-            <div class="layer-stack"><div class="os-layer user-layer"><strong>👤 MODO USUARIO</strong><span>Aplicación: ${'"'}Editor${'"'}</span><small>Permisos limitados · no toca hardware directamente</small></div><div class="layer-arrow">↓ llamada al sistema / interrupción controlada ↓</div><div class="os-layer kernel-layer"><strong>🛠️ MODO SUPERVISOR · KERNEL + DRIVERS</strong><span>Valida permisos y coordina el recurso</span><small>El SO realiza el trabajo privilegiado</small></div><div class="layer-arrow">↓ instrucción / controlador ↓</div><div class="os-layer hardware-layer"><strong>💽 HARDWARE</strong><span>Disco · red · memoria · CPU</span></div></div>
+            <div class="panel-heading"><div><span class="eyebrow">CAPAS · LLAMADAS AL SISTEMA</span><h3>Un viaje con control de acceso</h3></div><span class="pixel-stamp">SO</span></div>
+            <div class="layer-stack"><div class="os-layer user-layer"><strong>👤 APLICACIÓN · MODO USUARIO</strong><span>Solicita leer un archivo o usar la red</span><small>No accede directamente al hardware</small></div><div class="layer-arrow">↓ llamada al sistema / interrupción ↓</div><div class="os-layer kernel-layer"><strong>SISTEMA OPERATIVO / KERNEL · MODO SUPERVISOR</strong><span>Verifica la solicitud y coordina el recurso</span></div><div class="layer-arrow">↓ orden del kernel ↓</div><div class="os-layer kernel-layer"><strong>DRIVER</strong><span>Comunica la orden al dispositivo</span></div><div class="layer-arrow">↓</div><div class="os-layer hardware-layer"><strong>HARDWARE</strong><span>Disco · red · memoria · CPU</span></div><div class="layer-arrow">↑ respuesta del hardware ↑</div><div class="os-layer user-layer"><strong>RESPUESTA</strong><span>El resultado vuelve a la aplicación</span></div></div>
             <div class="button-row"><button type="button" class="retro-button" data-action="syscall" data-call="file">📄 Leer archivo</button><button type="button" class="retro-button" data-action="syscall" data-call="network">🌐 Usar la red</button></div>
             <div class="result-box" id="syscallResult" aria-live="polite">Elige una solicitud para lanzar una llamada al sistema.</div>
         </section>
         <section class="lab-panel">
             <div class="panel-heading"><div><span class="eyebrow">PROGRAMA ≠ PROCESO</span><h3>De receta en disco a tarea viva</h3></div><span class="pixel-stamp">RAM</span></div>
-            <div class="program-process" id="processModel"><article><span>📀 PROGRAMA</span><strong>Archivo estático en disco</strong><p>Instrucciones y datos guardados; todavía no consume un turno de CPU.</p></article><div class="process-arrow">→ doble clic →</div><article><span>🧠 PROCESO</span><strong>Instancia en ejecución</strong><p>Espacio virtual, páginas en RAM o swap y un quantum del planificador.</p></article></div>
+            <div class="program-process" id="processModel"><article><span>📀 PROGRAMA</span><strong>Archivo estático en disco</strong><p>Instrucciones guardadas; todavía no se ejecuta.</p></article><div class="process-arrow">→ doble clic →</div><article><span>🧠 PROCESO</span><strong>Instancia en ejecución</strong><p>Usa memoria virtual (páginas en RAM o swap) y recibe turnos de CPU (quantum).</p></article></div>
             <label class="slider-control">Duración del quantum <output id="quantumValue">10 ms</output><input type="range" min="2" max="20" step="1" value="10" data-quantum-slider></label>
             <div class="retro-chart" id="quantumGraph" aria-label="Duración seleccionada del quantum"><span class="chart-caption">Tiempo de CPU asignado</span><div class="chart-track"><i></i></div></div>
             <button type="button" class="retro-button" data-action="process-toggle">Simular quantum de CPU</button><div class="result-box" id="processResult">El programa espera en disco. Inícialo para crear un proceso.</div>
@@ -1725,8 +2090,7 @@ function renderSystemsApp() {
 
 function renderSystemCall(call) {
     const action = call === 'file' ? 'leer el archivo' : 'enviar una solicitud por la red';
-    const syscall = call === 'file' ? 'open() → read()' : 'socket() → send()';
-    appContent.querySelector('#syscallResult').innerHTML = `<div class="syscall-steps"><span>1 · App solicita ${action}</span><b>→</b><span>2 · ${syscall} cruza la API</span><b>→</b><span>3 · Kernel valida permisos</span><b>→</b><span>4 · Driver accede al dispositivo</span><b>→</b><span>5 · Resultado regresa a modo usuario</span></div><p>La aplicación no ejecuta una instrucción privilegiada directamente: pide el servicio y el SO media el acceso.</p>`;
+    appContent.querySelector('#syscallResult').innerHTML = `<div class="syscall-steps"><span>1 · Aplicación: solicita ${action}</span><b>↓</b><span>2 · SO/kernel: revisa la solicitud</span><b>↓</b><span>3 · Driver: comunica la orden</span><b>↓</b><span>4 · Hardware: realiza la operación</span><b>↓</b><span>5 · Respuesta: vuelve a la aplicación</span></div><p>La llamada al sistema permite pedir un recurso protegido; el SO verifica la solicitud antes de que actúe el hardware.</p>`;
 }
 
 function toggleProcessModel(button) {
@@ -1734,7 +2098,7 @@ function toggleProcessModel(button) {
     const running = model.classList.toggle('is-running');
     button.textContent = running ? 'Pausar proceso' : 'Simular quantum de CPU';
     appContent.querySelector('#processResult').innerHTML = running
-        ? '<strong>Quantum 1/4: Editor recibe CPU.</strong><p>El proceso tiene contexto, memoria virtual y páginas residentes o intercambiadas (swap). Al agotarse el quantum, el planificador puede ceder CPU a otro proceso.</p>'
+        ? '<strong>Quantum 1/4: Editor usa la CPU.</strong><p>Al terminar el turno, el planificador puede cederlo a otro proceso. Sus páginas pueden estar en RAM o swap.</p>'
         : '<strong>Proceso pausado; programa sigue guardado.</strong><p>El planificador conserva el contexto para reanudarlo en otro quantum.</p>';
 }
 
@@ -1745,10 +2109,10 @@ function updateOsRecommendation() {
     const os = appContent.querySelector('#osChoice').value;
     const fs = appContent.querySelector('#fsChoice').value;
     const recommendations = {
-        desktop: { os: ['Windows', 'GNU/Linux', 'macOS'], fs: ['NTFS', 'ext4'], why: 'En escritorio prioriza compatibilidad con aplicaciones y dispositivos; NTFS es habitual en Windows, ext4 en GNU/Linux.' },
-        cloud: { os: ['GNU/Linux', 'Windows'], fs: ['ext4', 'NTFS'], why: 'Para nube y contenedores, GNU/Linux es común y ext4 una opción sólida. WSL permite usar herramientas Linux desde Windows; valida la plataforma concreta.' },
-        mobile: { os: ['Android / iOS'], fs: [], why: 'En móvil normalmente eliges el ecosistema y el sistema gestiona su almacenamiento interno; el usuario no selecciona FAT32/NTFS/ext4 para cada volumen.' },
-        critical: { os: ['FreeRTOS / QNX'], fs: [], why: 'En un control crítico importan tiempo real, certificación y análisis de seguridad. ABS y equipos médicos requieren ingeniería y validación del fabricante; no se decide solo por el nombre del SO.' }
+        desktop: { os: ['Windows', 'GNU/Linux', 'macOS'], fs: ['NTFS', 'ext4'], why: 'En escritorio prioriza compatibilidad. NTFS es común en Windows y ext4 en GNU/Linux.' },
+        cloud: { os: ['GNU/Linux', 'Windows'], fs: ['ext4', 'NTFS'], why: 'GNU/Linux es común en nube y contenedores; WSL acerca herramientas Linux a Windows. Confirma la plataforma concreta.' },
+        mobile: { os: ['Android / iOS'], fs: [], why: 'En móvil, Android/iOS gestiona el almacenamiento; normalmente el usuario no elige el sistema de archivos.' },
+        critical: { os: ['FreeRTOS / QNX'], fs: [], why: 'En ABS y equipos médicos priman tiempo real y certificación; sigue la validación del fabricante.' }
     };
     const advice = recommendations[scenario];
     const osOk = advice.os.includes(os);

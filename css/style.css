@@ -261,6 +261,66 @@ button {
     animation: desktop-glitch 180ms steps(2, end) infinite;
 }
 
+.desktop.is-virus-hacking {
+    animation: desktop-glitch 70ms steps(2, end) infinite;
+}
+
+.desktop.is-virus-ending .virus-transition {
+    position: fixed;
+    z-index: 10002;
+    inset: 0;
+    display: flex;
+    width: auto;
+    height: auto;
+    transform: none;
+    border: 0;
+    box-shadow: none;
+    animation: none;
+}
+
+.desktop.is-virus-ending .virus-transition-log {
+    display: flex;
+    align-content: flex-start;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+    overflow: auto;
+}
+
+.virus-ending-terminal {
+    width: min(460px, calc(50% - 6px));
+    min-width: 280px;
+    min-height: 150px;
+    border: 1px solid #62ff86;
+    background: #020805f5;
+    box-shadow: 0 0 16px #20ff5a35;
+}
+
+.virus-ending-terminal > header {
+    padding: 4px 8px;
+    color: #001b08;
+    background: #62ff86;
+    font-weight: 700;
+}
+
+.virus-ending-output {
+    padding: 6px 8px;
+}
+
+.virus-ending-output .virus-terminal-line {
+    font-size: 11px;
+}
+
+.desktop.is-virus-blackout .virus-transition {
+    background: #000;
+}
+
+.desktop.is-virus-blackout .virus-terminal-bar,
+.desktop.is-virus-blackout .virus-transition-log,
+.desktop.is-virus-blackout .virus-terminal-cursor {
+    visibility: hidden;
+}
+
 .desktop.is-virus-running.is-virus-corrupted .binary-wallpaper {
     color: #ff5268;
     opacity: .7;
@@ -494,6 +554,12 @@ button {
     outline: none;
 }
 
+.desktop-icon[data-app="virus"] {
+    position: absolute;
+    right: 16px;
+    bottom: 58px;
+}
+
 .suspicious-menu-item { color: #9c1717; font-weight: 700; }
 
 .game-panel { text-align: center; }
@@ -545,6 +611,47 @@ button {
 .snake-cell.snake-food { background: #263b2d; }
 .snake-controls { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
 .snake-controls button { min-width: 42px; min-height: 36px; font-size: 18px; cursor: pointer; }
+.blocks-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 220px);
+    align-items: start;
+    justify-content: center;
+    gap: 18px;
+}
+.blocks-board-column { display: flex; flex-direction: column; align-items: center; }
+.blocks-board {
+    display: grid;
+    width: min(220px, 36vh);
+    aspect-ratio: 1 / 2;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-template-rows: repeat(20, minmax(0, 1fr));
+    gap: 1px;
+    padding: 4px;
+    border: 3px solid #554879;
+    background: #11121d;
+    box-shadow: inset 0 0 14px #000b, 0 0 10px #8065b055;
+    outline-offset: 3px;
+}
+.blocks-cell { min-width: 0; min-height: 0; border: 1px solid #2a2a3d; background: #1b1b2b; }
+.blocks-cell.is-filled { border-color: #ffffff55; box-shadow: inset 2px 2px #ffffff55, inset -2px -2px #0005; }
+.blocks-cell[data-color="violet"] { background: #ac76f0; }
+.blocks-cell[data-color="aqua"] { background: #57d8d0; }
+.blocks-cell[data-color="coral"] { background: #ff806b; }
+.blocks-cell[data-color="gold"] { background: #f3c45f; }
+.blocks-cell[data-color="mint"] { background: #81d69a; }
+.blocks-cell[data-color="blue"] { background: #6fa8ff; }
+.blocks-cell[data-color="pink"] { background: #ee82bc; }
+.blocks-keyboard-hint { max-width: 250px; margin: 8px 0 0; font-size: 12px; }
+.blocks-sidebar { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.blocks-stats { display: flex; justify-content: space-between; gap: 12px; padding: 10px; border: 1px solid #725f98; background: #272236; color: #ede3ff; font: 14px "Courier New", monospace; }
+.blocks-status { min-height: 20px; margin: 0; color: #533877; font-weight: 700; }
+.blocks-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.blocks-controls .retro-button { min-width: 0; justify-content: center; padding: 8px 4px; }
+@media (max-width: 620px) {
+    .blocks-layout { grid-template-columns: 1fr; justify-items: center; gap: 12px; }
+    .blocks-board { width: min(220px, 36vh); }
+    .blocks-sidebar { width: min(100%, 240px); }
+}
 .virus-screen { width: 100%; padding: 16px; background: #211919; color: #f3eeee; }
 .virus-heading { display: flex; align-items: center; gap: 12px; color: #ff6b6b; }
 .virus-heading > span { font-size: 36px; }

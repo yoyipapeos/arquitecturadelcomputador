@@ -159,6 +159,46 @@ Se consolidaron las solicitudes relacionadas en cuatro prompts amplios para faci
 
 **Criterio de aceptación:** La música avanza antes de que aparezca la introducción, sigue avanzando al comenzar la trivia y se detiene al salir.
 
+## Prompt 17 — Simplificación pedagógica sin perder requisitos
+
+**Objetivo:** Hacer más defendibles los módulos de primer nivel sin reducir la cobertura ni la exactitud.
+
+**Prompt formalizado:**
+
+> Conserva los seis pilares, sus interacciones y todos los cálculos exigidos. Presenta la memoria como una estimación de latencia CAS, no como latencia total; muestra la retención NAND como tendencia educativa de riesgo bajo, medio o alto, no como predicción de vida útil; y explica la llamada al sistema con el flujo aplicación → SO/kernel → driver → hardware → respuesta, sin nombres de API. Acorta las explicaciones largas sin cambiar fórmulas, controles ni comportamiento.
+
+**Criterio de aceptación:** Se mantienen los requisitos de la rúbrica y los controles actuales; los textos distinguen claramente estimación, simulación educativa y funcionamiento real.
+
+## Prompt 16 — Juego arcade de bloques y música propia
+
+**Objetivo:** Añadir una aplicación de puzle independiente con piezas descendentes y su propia banda sonora.
+
+**Prompt formalizado:**
+
+> Añade al escritorio y al menú Inicio una aplicación arcade independiente de bloques descendentes. Implementa un puzle original: mover y girar figuras, completar filas, sumar puntos y poder pausar o reiniciar. Usa `assets/teto.mp3` en bucle al abrir la aplicación; detén la música al cerrarla y muestra un estado accesible si el audio no se puede reproducir. Adapta el tablero y los controles a pantallas pequeñas.
+
+**Criterio de aceptación:** La aplicación se puede abrir por separado, permite jugar con teclado y controles en pantalla, y reproduce la pista local en bucle mientras está abierta.
+
+## Prompt 15 — Tres fallos y 20 preguntas
+
+**Objetivo:** Ampliar el reto y preparar un punto de extensión para su futura secuencia final.
+
+**Prompt formalizado:**
+
+> Amplía la trivia a 20 preguntas, presentadas una sola vez por partida. Termina el reto después de tres respuestas incorrectas; si se agota el tiempo sin responder, cuenta como un fallo bajo la misma lógica, sin mostrar al jugador un aviso ni un contador específico de strikes. Deja el cierre por tres fallos localizado en una función dedicada para poder ampliarlo después.
+
+**Criterio de aceptación:** Se muestran hasta 20 preguntas; tres respuestas incorrectas o expiraciones terminan la partida, y la secuencia de cierre queda aislada para extenderla más adelante.
+
+## Prompt 14 — Separar el icono y normalizar sonidos
+
+**Objetivo:** Destacar el acceso al reto y mantener niveles de audio audibles y consistentes.
+
+**Prompt formalizado:**
+
+> Coloca `NO ABRIR.exe` en la esquina inferior derecha del escritorio, separado de los demás iconos y sin cambiar su estilo. Normaliza los niveles de todos los MP3 del proyecto y ajusta los volúmenes del reproductor y los tonos de respaldo para que se escuchen de forma consistente en la página local y en GitHub Pages. Actualiza las rutas versionadas para evitar que la caché use audios anteriores.
+
+**Criterio de aceptación:** El icono queda en la esquina inferior derecha, encima de la barra de tareas; los sonidos tienen niveles uniformes y los nuevos archivos se cargan tanto en local como en Pages.
+
 ## Prompt 13 — Barra de tiempo y avance automático
 
 **Objetivo:** Dar tensión visual a cada pregunta y mantener el ritmo sin pausas manuales.
@@ -168,3 +208,13 @@ Se consolidaron las solicitudes relacionadas en cuatro prompts amplios para faci
 > Sustituye el contador numérico por una barra de tiempo minimalista que se vacíe durante cada pregunta. Al responder o agotarse el tiempo, muestra el resultado con una segunda cuenta visual de 3 segundos y avanza automáticamente al terminar, sin pedir que se pulse «Siguiente pregunta». Conserva la opción de reparar si se agota la integridad virtual.
 
 **Criterio de aceptación:** La barra de pregunta refleja el tiempo disponible; el resultado permanece visible durante 3 segundos con su propia barra y luego avanza solo. No aparece el botón «Siguiente pregunta».
+
+## Prompt 18 — Finales visuales de la trivia
+
+**Objetivo:** Añadir dos desenlaces visuales distintos al reto según el resultado de la trivia.
+
+**Prompt formalizado:**
+
+> Conserva la partida de 20 preguntas y cuenta tanto una respuesta incorrecta como el vencimiento del tiempo como un strike. Al llegar a tres strikes antes de completar la trivia, detén la música y silencia todos los efectos de audio durante el final; daña visualmente solo tres iconos y muestra una secuencia intensa, rápida y temblorosa de terminales ficticias que termina en una pantalla negra. Si completa las 20 preguntas, felicita primero al jugador y luego muestra un terminal veloz con la broma «Te engañé» antes de llegar también a la pantalla negra. Deja los dos desenlaces diferenciados y localizados para poder extenderlos más adelante.
+
+**Criterio de seguridad y aceptación:** Los finales son únicamente efectos dentro de la página web: no borran archivos ni alteran ni bloquean el sistema real. `Shift+X` permite salir del simulador incluso desde la pantalla negra.
